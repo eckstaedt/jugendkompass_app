@@ -4,7 +4,7 @@
 // different layout/typography per day. Returns a JPEG data URL.
 //
 // eslint-disable-next-line no-unused-vars
-async function drawVerseImage({ verse, reference, dateLabel, design: d, imageDataUrl }) {
+async function drawVerseImage({ verse, reference, dateLabel, design: d, imageDataUrl, lang = 'de' }) {
   const S = 1080;
   const canvas = document.createElement('canvas');
   canvas.width = S;
@@ -12,8 +12,12 @@ async function drawVerseImage({ verse, reference, dateLabel, design: d, imageDat
   const ctx = canvas.getContext('2d');
 
   const fontSpec = (w, size, fam) => `${w} ${size}px "${fam}"`;
-  await document.fonts.load(fontSpec(d.weightVerse, 48, d.familyVerse));
-  await document.fonts.load(fontSpec(d.weightMeta, 32, d.familyMeta));
+  // Pass the real text so every needed subset (e.g. cyrillic) is loaded –
+  // without it only the latin face would load.
+  const sample = `${verse} ${reference} ${dateLabel ?? ''} „“«»”`;
+  await document.fonts.load(fontSpec(d.weightVerse, 48, d.familyVerse), sample);
+  await document.fonts.load(fontSpec(d.weightMeta, 32, d.familyMeta), sample);
+  if (d.layout === 'quote') await document.fonts.load(fontSpec(700, 48, d.familyVerse), sample).catch(() => {});
   await document.fonts.ready;
 
   const img = await new Promise((resolve, reject) => {
@@ -86,7 +90,9 @@ async function drawVerseImage({ verse, reference, dateLabel, design: d, imageDat
   }
 
   const alreadyQuoted = /^[„“"»«‚]/.test(verse);
-  const text = d.quotes && !alreadyQuoted ? `„${verse}“` : verse;
+  // Quotation marks as used in the language of the text.
+  const [qo, qc] = { de: ['„', '“'], pl: ['„', '”'], ru: ['«', '»'] }[lang] ?? ['“', '”'];
+  const text = d.quotes && !alreadyQuoted ? `${qo}${verse}${qc}` : verse;
   const words = text.split(/\s+/).filter(Boolean);
   const metaSize = 33;
   const metaBlock = metaSize * (d.showDate ? 2.9 : 1.6) + 40;

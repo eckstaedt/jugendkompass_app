@@ -19,7 +19,7 @@ interface ServiceAccountKey {
 
 const FCM_SERVICE_ACCOUNT: ServiceAccountKey = {
   client_email: "firebase-adminsdk-lqlr9@jugendkompass-46aa7.iam.gserviceaccount.com",
-  private_key: "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCYhKa4DFSp0dQY\nUUwjXqg+2PnZPMigupvuPDfFvLxrjAsYNvMX9KCtxPXt01rl+hiMdIQwdyb8LgI0\neXIHiqQTfR3KDqdwMLomhaLHmA34ck1aM2jyLv8Xizh+Th/7xeD+vWL9HnD+ZPB2\nnVuYtYZnOhR5IFExzKfQTAxUCE25b85lnALi2XRHqKkUfab6Byu3sg55ePPoR3/x\nvi/yAUhChO3fH0XnJPzj91RY+8IkH8xPYE1aLPE3xRki8q54SgHl3axs4XX75s7l\nlSSJRq8/iHkY9+gsoC9Wqos4bjk0DyEH3XEaeL/cjOfY2Dhab4l0WYQxTqR372RU\n9E0MBoVDAgMBAAECggEADrMmUHHbzRxMqWVYhcYvSBNojVAG9DrYIY+LPpMww9rV\nDOnq5yGsRONJYrkutyCyMgNe5D7vsnmKu90CqQhrRPeXoexkpfMEVgcmR793hT0b\nCHkRAdqWuoGwGbhU69LIGzVMr6G5+ULoTD5hYCgKwrM92ujK+pZDjFdwDr9YImmm\nrmxkWWOPNRYPifD6cOnOvbE/DyB0uk+0/yzBKAtEkSCiKhhI2FirjYCvON3+1zvn\nVUzMu2/zUFR1ZVhRvbR3IR4sjY07PPMWx2hHj+0S31v0OLlzd2tvOkKPNznXemBX\nEyIvq7N9ikzO4z6Jue5fpvRpT5p7/qm2QAaiss0qeQKBgQDIi3qv0HOiQvVGnpqC\nfWNm4sSXOth8g2f1hQsDIcqfx/hj4vourADMW/7QzBjXMAV9OZzXWL561zE6n/Hz\nstM81nabTB/ZCdr3lrxY3QtK0H9GSVRwZhQt1XAUvPhbTA2GoUhsmXVvx4LlNiZP\no/T3tb9IkW9L7kmTITmAZI0YOwKBgQDCsWAiD6pug6qgFZxIYSaw2d9kYjXhsK9W\n6tXlELfWzq24YZH5RmMyFaElHb9n+bny9HGH3oIwk0nQYAm+Zc7Dsvblh7VH0+Zc\n6UeFfSb+ht+2ySrOVHuQxCE24YzRb1GmQaZaAQQ8NhixwhuWyP8TI71Mv0+Q6ED3\nAXqILvJ+mQKBgHYk/Z0wD79q9Paqn1n6pqHJPInfaARKoecZfvhUYvuooiOuZzcx\nq7K5C7BUXNoA92rjkwumw2i4986SxcaM9jckHXG18hk53h74VXOAnZNwq1pr/uvM\np1ytHj+JaELY1isXPwSDj5TPk8SXFxDaBYodL1iAHXI9KmkcLLUAB8NbAoGAZMj5\noOhHK+qQ+0n0mytfohFHKWoFxo12VyI+E9RxtotLNrWboVUkqJq1zsb1fNezwOd1\nlgZDku3MOkhdAukk/f24/d0gpMw25kYEtj+xXfVn/fFpbWIijTBamVRtV0WvGMfH\nW7RHAvxmEC8RpR7rnHbV2dL3V2ZDqxpi2fijo5ECgYEAr2oCcfSvSOgJoryWZhMI\n4Bf2J4qNfmnsErjZi7ITlQ/T8suf/Tuon5iHc8/C2spx7KztJ/mplgOINA911CCi\nzeJdX4Q63rBgz48wTo5k0LLazUiDLAGemKxUNBwMRhuwBk/IGBP0sdkOWvgULF1P\n1UiCGQeMIZe0z4fbnbjLfbY=\n-----END PRIVATE KEY-----\n",
+  private_key: (Deno.env.get("FCM_PRIVATE_KEY") ?? "").replace(/\\n/g, "\n"),
   token_uri: "https://oauth2.googleapis.com/token",
 };
 
@@ -235,16 +235,28 @@ serve(async (_req) => {
     for (const [language, tokens] of Object.entries(devicesByLanguage)) {
       const title = getLocalizedTitle(language)
 
-      // Fetch localized verse if not German
+      // Fetch localized verse + Bible reference if not German.
+      // (The RPC returns a TABLE, i.e. an array – the old code read it like a
+      // single row and therefore always fell back to the German text.)
       if (language !== 'de' && !verseCache[language]) {
         try {
-          const { data: localized } = await supabase
+          const { data: rows } = await supabase
             .rpc('get_verse_of_day_localized', { lang: language })
-          if (localized && localized.verse) {
-            verseCache[language] = { verse: localized.verse, reference: localized.reference }
-          } else {
-            verseCache[language] = verseCache['de']
+          const localized = Array.isArray(rows) ? rows[0] : rows
+          let reference = verseData.reference as string
+          if (verseData.content_id) {
+            const { data: refRow } = await supabase
+              .from('content_translations')
+              .select('value')
+              .eq('content_id', verseData.content_id)
+              .eq('language', language)
+              .eq('field_name', 'reference')
+              .maybeSingle()
+            if (refRow?.value) reference = refRow.value as string
           }
+          verseCache[language] = localized?.verse
+            ? { verse: localized.verse, reference }
+            : verseCache['de']
         } catch (e) {
           console.error(`[verse] Could not fetch localized verse for ${language}:`, e)
           verseCache[language] = verseCache['de']
@@ -258,7 +270,13 @@ serve(async (_req) => {
       console.log(`[verse] Sending ${language}: "${title}" to ${tokens.length} devices`)
 
       // The verse always has an image (auto-generated or uploaded).
-      const imageUrl: string | null = (verseData.image_url as string) || null
+      // German devices get the German image; other languages their own image
+      // (verse text in that language), else the plain nature photo – never
+      // the image with the German text baked in.
+      const imageUrls = (verseData.image_urls ?? {}) as Record<string, string>
+      const imageUrl: string | null = language === 'de'
+        ? ((verseData.image_url as string) || null)
+        : (imageUrls[language] || (verseData.background_image_url as string) || (verseData.image_url as string) || null)
 
       // Send in parallel batches (sequential sends to 800+ devices could hit
       // the function time limit and leave the last devices without a push).

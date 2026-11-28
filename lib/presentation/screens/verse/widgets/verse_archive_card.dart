@@ -31,7 +31,10 @@ class _VerseArchiveCardState extends State<VerseArchiveCard> {
   bool _isSaving = false;
 
   bool get _canShare =>
-      widget.verse.imageUrl != null && widget.verse.imageUrl!.isNotEmpty;
+      widget.verse.imageUrlFor(
+            AppTranslations.currentLanguage.locale.languageCode,
+          ) !=
+          null;
 
   Future<void> _shareVerse() async {
     if (_isSharing || !_canShare) return;

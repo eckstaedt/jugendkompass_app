@@ -33,6 +33,10 @@ class LanguageNotifier extends StateNotifier<AppLanguage> {
       state = newLanguage;
       AppTranslations.setLanguage(newLanguage);
       ImageLocalizer.instance.load(newLanguage.locale.languageCode);
+      // Re-send the language on every start: if the change was not saved on
+      // the server (offline, device not registered yet), pushes would keep
+      // arriving in German.
+      DeviceRegistrationService.instance.updateLanguage(newLanguage.locale.languageCode);
     } catch (e) {
       state = AppLanguage.de;
       AppTranslations.setLanguage(AppLanguage.de);

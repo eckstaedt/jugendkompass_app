@@ -13,8 +13,8 @@ import 'package:jugendkompass_app/data/repositories/verse_repository.dart';
 import 'package:jugendkompass_app/data/services/supabase_service.dart';
 import 'package:jugendkompass_app/presentation/widgets/verse/verse_share_card.dart';
 
-/// Shares the verse image – uses the admin-uploaded image if available,
-/// falls back to the Flutter-rendered card otherwise.
+/// Shares the verse image – uses the designed image in the app language if
+/// available, falls back to the Flutter-rendered card otherwise.
 class VerseShareService {
   VerseShareService._();
 
@@ -43,14 +43,17 @@ class VerseShareService {
   }
 
   /// Returns the image bytes for sharing:
-  /// - Admin-uploaded image (imageUrl) if available
-  /// - Flutter-rendered card as fallback
+  /// - the designed image in the app language (German image for German,
+  ///   translated image for en/ru/pl …) if available
+  /// - Flutter-rendered card as fallback (e.g. translation not ready yet)
   static Future<Uint8List> _getImageBytes(VerseModel verse) async {
-    // The stored image has the German verse baked in – for other languages
-    // render the card with the (already translated) verse instead.
-    final german = AppTranslations.currentLanguage == AppLanguage.de;
-    if (german && verse.imageUrl != null && verse.imageUrl!.isNotEmpty) {
-      return await _downloadImage(verse.imageUrl!);
+    final url = verse.imageUrlFor(AppTranslations.currentLanguage.locale.languageCode);
+    if (url != null) {
+      try {
+        return await _downloadImage(url);
+      } catch (e) {
+        debugPrint('[VerseShareService] image download failed, using card: $e');
+      }
     }
     return await _captureVerseCard(verse);
   }

@@ -3,6 +3,7 @@ import 'package:jugendkompass_app/data/services/image_localizer.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:jugendkompass_app/data/models/audio_model.dart';
+import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:async';
 
@@ -39,6 +40,39 @@ class AudioService {
   }
 
   AudioPlayer get player => _player;
+
+  // ── „Weiterhören“: zuletzt gehörtes Audio merken ──
+  static const lastAudioKey = 'last_audio_id';
+
+  /// ID of the audio heard last (null = never listened to anything).
+  final ValueNotifier<String?> lastAudioId = ValueNotifier(null);
+
+  Future<void> loadLastAudio() async {
+    final p = await SharedPreferences.getInstance();
+    lastAudioId.value = p.getString(lastAudioKey);
+  }
+
+  void _remember(AudioModel? audio) {
+    if (audio == null) return;
+    lastAudioId.value = audio.id;
+    SharedPreferences.getInstance().then((p) => p.setString(lastAudioKey, audio.id));
+  }
+
+  /// Saved resume position of [audio] (null = from the start).
+  static Future<Duration?> savedPosition(AudioModel audio) async {
+    final p = await SharedPreferences.getInstance();
+    final sec = p.getInt('$_resumePrefix${audio.audioUrl}');
+    return sec == null ? null : Duration(seconds: sec);
+  }
+
+  /// Offline copy if the audio was saved in the app, else the stream URL.
+  AudioSource _source(AudioModel audio) {
+    final local = OfflineAudioService.instance.localPath(audio.audioUrl);
+    return AudioSource.uri(
+      local != null ? Uri.file(local) : Uri.parse(audio.audioUrl),
+      tag: _mediaItem(audio),
+    );
+  }
 
   // ── Resume: remember the position per audio (MediaItem id) ──
   static const _resumePrefix = 'audio_pos_';
@@ -87,6 +121,7 @@ class AudioService {
       if (index != null && index != _currentIndex && index < _queue.length) {
         _currentIndex = index;
         debugPrint('[AudioService] Track changed to index $_currentIndex: ${currentAudio?.title}');
+        _remember(currentAudio);
         onTrackChanged?.call(_currentIndex, currentAudio);
       }
     });
@@ -133,8 +168,9 @@ class AudioService {
           ? _mediaItem(audio)
           : MediaItem(id: url, title: 'Audio', artist: 'Jugendkompass');
       _playlist = null;
+      _remember(audio);
       await _player.setAudioSource(
-        AudioSource.uri(Uri.parse(url), tag: tag),
+        audio != null ? _source(audio) : AudioSource.uri(Uri.parse(url), tag: tag),
       );
       await _resume();
       await _player.play();
@@ -156,9 +192,8 @@ class AudioService {
 
     // Always use ConcatenatingAudioSource for queue functionality
     // This enables auto-advance to next track and lock screen controls
-    final sources = audios.map((a) {
-      return AudioSource.uri(Uri.parse(a.audioUrl), tag: _mediaItem(a));
-    }).toList();
+    final sources = audios.map(_source).toList();
+    _remember(audios[startIndex]);
 
     _playlist = ConcatenatingAudioSource(children: sources);
 
@@ -178,9 +213,7 @@ class AudioService {
     debugPrint('[AudioService] Adding to queue: ${audio.title}, current queue size: ${_queue.length}');
     _queue.add(audio);
     if (_playlist != null) {
-      await _playlist!.add(
-        AudioSource.uri(Uri.parse(audio.audioUrl), tag: _mediaItem(audio)),
-      );
+      await _playlist!.add(_source(audio));
       debugPrint('[AudioService] Added to playlist, new queue size: ${_queue.length}');
     } else {
       debugPrint('[AudioService] WARNING: No playlist active, audio added to queue but not to player');

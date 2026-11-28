@@ -32,7 +32,7 @@ interface ServiceAccountKey {
 
 const FCM_SERVICE_ACCOUNT: ServiceAccountKey = {
   client_email: "firebase-adminsdk-lqlr9@jugendkompass-46aa7.iam.gserviceaccount.com",
-  private_key: Deno.env.get("FCM_PRIVATE_KEY") ?? "",
+  private_key: (Deno.env.get("FCM_PRIVATE_KEY") ?? "").replace(/\\n/g, "\n"),
   token_uri: "https://oauth2.googleapis.com/token",
 };
 

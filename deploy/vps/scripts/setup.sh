@@ -46,6 +46,13 @@ if ! grep -q VERIFY_JWT_FUNCTIONS "$main_ts"; then
   grep -q "VERIFY_JWT_FUNCTIONS.includes" "$main_ts" || die "Patch von $main_ts fehlgeschlagen (Upstream geändert?)"
 fi
 
+# --- 2b. Gesperrte Schlüssel im API-Gateway (Envoy) ---------------------------------
+# REVOKED_SERVICE_ROLE_KEYS (Komma-Liste in jugendkompass.env) wird überall abgewiesen:
+# Authorization-Header, apikey-Header und ?apikey= in der URL. Nötig, weil PostgREST,
+# Storage und Auth jedes JWT mit dem (unveränderten) JWT_SECRET akzeptieren.
+# Siehe scripts/rotate-service-key.sh.
+patch_revoked_keys "$SUPABASE_DIR/volumes/api/envoy/lds.template.yaml" "${REVOKED_SERVICE_ROLE_KEYS:-}"
+
 # --- 3. supabase/.env erzeugen bzw. aktualisieren --------------------------------
 envf="$SUPABASE_DIR/.env"
 if [ ! -f "$envf" ]; then

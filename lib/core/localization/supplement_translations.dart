@@ -1208,4 +1208,51 @@ const Map<String, Map<String, String>> supplementTranslations = {
     'tr': 'Video bulunamadı',
     'he': 'לא נמצאו סרטונים',
   },
+  'to_edition': {
+    'de': 'Zur Ausgabe', 'en': 'Go to issue', 'ru': 'К выпуску', 'es': 'Ir a la edición',
+    'pl': 'Do wydania', 'tr': 'Sayıya git', 'he': 'לגיליון',
+  },
+  'make_available_offline': {
+    'de': 'Offline verfügbar machen', 'en': 'Make available offline', 'ru': 'Сохранить для офлайн', 'es': 'Disponible sin conexión',
+    'pl': 'Udostępnij offline', 'tr': 'Çevrimdışı kullanılabilir yap', 'he': 'הורדה לשימוש ללא חיבור',
+  },
+  'available_offline': {
+    'de': 'Offline verfügbar', 'en': 'Available offline', 'ru': 'Доступно офлайн', 'es': 'Disponible sin conexión',
+    'pl': 'Dostępne offline', 'tr': 'Çevrimdışı kullanılabilir', 'he': 'זמין ללא חיבור',
+  },
+  'offline_removed': {
+    'de': 'Offline-Kopie entfernt', 'en': 'Offline copy removed', 'ru': 'Офлайн-копия удалена', 'es': 'Copia sin conexión eliminada',
+    'pl': 'Usunięto kopię offline', 'tr': 'Çevrimdışı kopya kaldırıldı', 'he': 'העותק הלא מקוון הוסר',
+  },
+  'offline_failed': {
+    'de': 'Speichern nicht möglich. Bitte Verbindung prüfen.', 'en': 'Could not save. Please check your connection.',
+    'ru': 'Не удалось сохранить. Проверьте соединение.', 'es': 'No se pudo guardar. Comprueba la conexión.',
+    'pl': 'Nie udało się zapisać. Sprawdź połączenie.', 'tr': 'Kaydedilemedi. Lütfen bağlantını kontrol et.', 'he': 'לא ניתן לשמור. בדוק את החיבור.',
+  },
+  'offline_audios_title': {
+    'de': 'Offline verfügbar', 'en': 'Available offline', 'ru': 'Доступно офлайн', 'es': 'Disponible sin conexión',
+    'pl': 'Dostępne offline', 'tr': 'Çevrimdışı kullanılabilir', 'he': 'זמין ללא חיבור',
+  },
+  'offline_audios_hint': {
+    'de': 'Keine Verbindung – diese Audios hast du gespeichert und kannst sie jetzt anhören.',
+    'en': 'No connection – you saved these audios and can listen to them now.',
+    'ru': 'Нет соединения – эти аудио сохранены, их можно слушать сейчас.',
+    'es': 'Sin conexión – guardaste estos audios y puedes escucharlos ahora.',
+    'pl': 'Brak połączenia – te nagrania zapisałeś i możesz ich teraz słuchać.',
+    'tr': 'Bağlantı yok – bu sesleri kaydettin, şimdi dinleyebilirsin.',
+    'he': 'אין חיבור – שמרת את ההקלטות האלה ואפשר להאזין להן עכשיו.',
+  },
+  'offline_audios_none': {
+    'de': 'Tipp: Mit dem Download-Knopf kannst du Audios speichern und dann auch ohne Internet hören.',
+    'en': 'Tip: Use the download button to save audios and listen without internet.',
+    'ru': 'Совет: сохраняй аудио кнопкой загрузки и слушай без интернета.',
+    'es': 'Consejo: guarda audios con el botón de descarga y escúchalos sin internet.',
+    'pl': 'Wskazówka: zapisz nagrania przyciskiem pobierania i słuchaj bez internetu.',
+    'tr': 'İpucu: İndirme düğmesiyle sesleri kaydet, internetsiz dinle.',
+    'he': 'טיפ: שמור הקלטות עם כפתור ההורדה והאזן בלי אינטרנט.',
+  },
+  'listen_offline_audios': {
+    'de': 'Offline-Audios anhören', 'en': 'Listen to offline audios', 'ru': 'Слушать офлайн-аудио', 'es': 'Escuchar audios sin conexión',
+    'pl': 'Słuchaj nagrań offline', 'tr': 'Çevrimdışı sesleri dinle', 'he': 'האזנה להקלטות ללא חיבור',
+  },
 };

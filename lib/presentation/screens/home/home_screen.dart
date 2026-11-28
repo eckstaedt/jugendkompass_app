@@ -1,3 +1,5 @@
+import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/offline_home_card.dart';
 import 'package:jugendkompass_app/presentation/screens/search/search_screen.dart' show prefetchSearch;
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
@@ -108,6 +110,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final translate = ref.watch(stringTranslatorProvider);
     final verseAsync = ref.watch(dailyVerseProvider);
     final impulsesAsync = ref.watch(dailyImpulsesProvider);
+    // Ohne Internet: statt Fehlerkästen eine ruhige Offline-Karte
+    final offline = (verseAsync.hasError && ErrorView.isOffline('${verseAsync.error}')) ||
+        (impulsesAsync.hasError && ErrorView.isOffline('${impulsesAsync.error}'));
     final userName = ref.watch(userNameProvider);
     final theme = Theme.of(context);
 
@@ -180,6 +185,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
 
+                  if (offline)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: DesignTokens.paddingHorizontal),
+                        child: OfflineHomeCard(onRetry: _refresh),
+                      ),
+                    ),
+                  if (!offline) ...[
                   // Verse of the Day
                   SliverToBoxAdapter(
                     child: Padding(
@@ -408,6 +421,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: const MoreSkeleton(),
                       ),
                     ),
+
+                  ],
 
                   // Bottom spacing
                   SliverToBoxAdapter(

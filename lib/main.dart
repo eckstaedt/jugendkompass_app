@@ -1,3 +1,5 @@
+import 'package:jugendkompass_app/data/services/audio_service.dart';
+import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,6 +76,10 @@ Future<void> main() async {
 
   // Initialize Read History Service
   await ReadHistoryService.instance.init();
+
+  // Offline gespeicherte Audios + zuletzt gehörtes Audio („Weiterhören“)
+  await OfflineAudioService.instance.init();
+  await AudioService.instance.loadLastAudio();
 
   // Initialize Home Widget Service (iOS only, no-op on web)
   await HomeWidgetService.initialize();

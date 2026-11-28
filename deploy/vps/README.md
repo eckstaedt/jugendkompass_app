@@ -169,10 +169,9 @@ cd .. && bash scripts/cron.sh status
 
 ## Nach der Umstellung (17.11.2026)
 
-- **Status-Dashboard** `https://status.jugendkompass.com` und `https://jugendkompass-status.vercel.app` (Login mit Admin-Konto).
-  Hülle: `status/index.html` → `/docker/jugendkompass/sites/status/` und Vercel-Projekt `jugendkompass-status`.
-  Programm: `status/app.js` → Storage `misc/status/app.js` (beide Seiten laden es von dort; Änderungen nur dort hochladen). Daten: `public.status_dashboard()` aus `sql/status-dashboard.sql`
-  (nur für Admins; misst auch die Festplatte alle 10 Min.). DNS: A-Record `status` auf die VPS-IP.
+- **Status-Dashboard** `https://status.jugendkompass.com` – läuft seit 23.11.2026 auf dem **Attendix-VPS**, siehe
+  [`deploy/status/`](../status/README.md). Daten: `public.status_dashboard()` aus `sql/status-dashboard.sql`
+  (nur für Admins; misst auch die Festplatte alle 10 Min.). Hier bleibt nur die SQL-Funktion.
 - **Alte App weiter versorgen** (bis Supabase abgeschaltet wird):
   - `sql/content-sync-to-cloud.sql`: pg_cron-Job `jk-sync-content-to-cloud` schiebt alle 2 Min. neue/geänderte/gelöschte
     Inhalte (Beiträge, Impulse, Kurznachrichten, Vers des Tages, Videos, Übersetzungen …) in die alte Datenbank,
@@ -182,3 +181,32 @@ cd .. && bash scripts/cron.sh status
   - `sql/cloud-storage-refs.sql`: hat die Datei-URLs in der alten Datenbank auf den VPS umgeschrieben.
     Die Dateien im Supabase-Storage sind gelöscht (Backup auf USB-Stick „JUKO BACKUP“).
 - Pushes kommen nur noch vom VPS (Supabase hat keinen Firebase-Schlüssel mehr).
+
+## Service-Key tauschen (geleakter Key, 18.11.2026)
+
+Der alte `service_role`-Key stand öffentlich in der Git-Historie. Weil `JWT_SECRET` aus der Cloud
+übernommen wurde, gilt er auch auf dem VPS. `JWT_SECRET` selbst bleibt, sonst funktioniert der
+anon-Key in den installierten Apps nicht mehr. Stattdessen sperrt das Gateway den alten Key:
+
+```bash
+cd /docker/jugendkompass
+sudo bash scripts/rotate-service-key.sh check    # zeigt, wo der Key steckt (DB, Dateien)
+sudo bash scripts/rotate-service-key.sh rotate   # neuer Key, alter gesperrt, DB angepasst, Test
+sudo bash scripts/rotate-service-key.sh show     # neuen Key für GitLab/GitHub anzeigen
+```
+
+- `rotate` sichert `jugendkompass.env`, `supabase/.env` und die Envoy-Vorlage nach `migration/*.<Zeit>`.
+- Gesperrt wird über `REVOKED_SERVICE_ROLE_KEYS` in `jugendkompass.env`; `setup.sh` baut daraus
+  einen Lua-Filter in `supabase/volumes/api/envoy/lds.template.yaml` (Authorization, apikey, `?apikey=`).
+- Bleibt offen: Realtime prüft Tokens, die erst nach dem Verbindungsaufbau im Kanal geschickt werden,
+  selbst; dort hilft nur ein neues `JWT_SECRET` (mit App-Update). Die alte Cloud-Datenbank
+  (`vdcdibvclaulqxfjyzpq`) akzeptiert den alten Key weiterhin.
+
+**Firebase-Schlüssel** (stand ebenfalls in der Historie):
+1. Firebase Console → Projekteinstellungen → Dienstkonten → „Neuen privaten Schlüssel generieren“.
+2. In `functions.env` `FCM_SERVICE_ACCOUNT_JSON` (`jq -c .`) und `FCM_PRIVATE_KEY` (`jq .private_key`) ersetzen.
+3. `sudo bash scripts/rotate-service-key.sh check` listet Functions mit fest eingetragenem Schlüssel;
+   diese durch die Fassung aus dem Repo ersetzen (GitLab-Job `backend:functions` oder `apply-functions.sh`).
+4. `docker compose restart functions`, Test-Push senden.
+5. Erst dann in der Google Cloud Console (IAM → Dienstkonten → firebase-adminsdk-… → Schlüssel)
+   den alten Schlüssel löschen.

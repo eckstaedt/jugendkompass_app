@@ -24,6 +24,8 @@ import 'package:jugendkompass_app/presentation/widgets/common/empty_state.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/skeleton_loading.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/animated_equalizer.dart';
+import 'package:jugendkompass_app/presentation/screens/podcast/widgets/continue_listening_card.dart';
+import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
 
 class PodcastScreen extends ConsumerWidget {
   const PodcastScreen({super.key});
@@ -278,6 +280,12 @@ class PodcastScreen extends ConsumerWidget {
                         const SliverToBoxAdapter(child: SizedBox.shrink()),
                   ),
 
+                  // „Weiterhören“: zuletzt gehörtes Audio (nur wenn schon etwas gehört wurde)
+                  if (searchQuery.isEmpty)
+                    SliverToBoxAdapter(
+                      child: ContinueListeningCard(audios: visible),
+                    ),
+
                   // Empty state when no podcasts match filter/search
                   if (filteredList.isEmpty)
                     SliverFillRemaining(
@@ -321,13 +329,115 @@ class PodcastScreen extends ConsumerWidget {
               );
             },
             loading: () => const PodcastListSkeleton(),
-            error: (error, stack) => ErrorView(
-              message: '${translate('Fehler beim Laden der Podcasts')}: $error',
-              onRetry: () => ref.invalidate(audioListProvider),
-            ),
+            error: (error, stack) => ErrorView.isOffline('$error')
+                ? _OfflineAudios(onRetry: () => ref.invalidate(audioListProvider))
+                : ErrorView(
+                    message: '${translate('Fehler beim Laden der Podcasts')}: $error',
+                    onRetry: () => ref.invalidate(audioListProvider),
+                  ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Ohne Internet: die in der App gespeicherten Audios (abspielbar), statt nur „Keine Verbindung“.
+class _OfflineAudios extends ConsumerWidget {
+  final VoidCallback onRetry;
+  const _OfflineAudios({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final muted = DesignTokens.getTextSecondary(theme.brightness);
+    return ValueListenableBuilder<Map<String, String>>(
+      valueListenable: OfflineAudioService.instance.saved,
+      builder: (context, _, _) {
+        final audios = OfflineAudioService.instance.savedAudios;
+        return CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(child: PageHeader(title: ref.watch(stringTranslatorProvider)('Podcast'))),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(Icons.wifi_off_rounded, size: 18, color: muted),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        context.tr(audios.isEmpty ? 'no_connection' : 'offline_audios_hint'),
+                        style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (audios.isNotEmpty) ...[
+              SliverToBoxAdapter(child: ContinueListeningCard(audios: audios)),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
+                  child: Text(
+                    context.tr('offline_audios_title'),
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) => _PodcastListItem(key: ValueKey(audios[i].id), audio: audios[i]),
+                  childCount: audios.length,
+                ),
+              ),
+            ] else
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.download_for_offline_outlined, size: 48, color: muted),
+                      const SizedBox(height: 14),
+                      Text(
+                        context.tr('offline_audios_none'),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: TextButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(context.tr('try_again')),
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: ref.watch(currentAudioProvider) != null
+                    ? DesignTokens.overlayPaddingWithMiniPlayer
+                    : DesignTokens.overlayPaddingBase,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
