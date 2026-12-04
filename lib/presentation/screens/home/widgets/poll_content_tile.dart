@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/utils/snackbar_utils.dart';
 import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,18 +85,7 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
       ref.invalidate(userVoteProvider(widget.poll.id));
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.tr('vote_submitted_success')),
-            backgroundColor: DesignTokens.getSuccessColor(Theme.of(context).brightness),
-            behavior: SnackBarBehavior.floating,
-            margin: EdgeInsets.only(
-              bottom: MediaQuery.of(context).size.height - 150,
-              left: 16,
-              right: 16,
-            ),
-          ),
-        );
+        SnackBarUtils.showSuccess(context, context.tr('vote_submitted_success'));
       }
     } catch (e) {
       if (mounted) {
@@ -104,18 +94,7 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
             ? context.tr('already_voted')
             : context.tr('poll_vote_error');
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errorMessage),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            margin: EdgeInsets.only(
-              bottom: MediaQuery.of(context).size.height - 150,
-              left: 16,
-              right: 16,
-            ),
-          ),
-        );
+        SnackBarUtils.showError(context, errorMessage);
       }
     } finally {
       if (mounted) {

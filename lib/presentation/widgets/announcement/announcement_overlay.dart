@@ -5,6 +5,7 @@ import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:jugendkompass_app/data/models/app_announcement_model.dart';
 import 'package:jugendkompass_app/data/repositories/announcement_repository.dart';
 import 'package:jugendkompass_app/domain/providers/language_provider.dart';
+import 'package:jugendkompass_app/presentation/widgets/feedback/feedback_sheet.dart';
 
 /// Wraps the whole app (inside `MaterialApp.builder`) and shows the currently
 /// active remote announcement (Supabase table `app_announcements`) as a
@@ -63,6 +64,7 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
         if (!mounted) return;
       }
       setState(() => _announcement = a);
+      FeedbackPrompt.announcementVisible.value = true;
     } finally {
       _checking = false;
     }
@@ -72,6 +74,7 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
     final a = _announcement;
     if (a == null) return;
     setState(() => _announcement = null);
+    FeedbackPrompt.announcementVisible.value = false;
     if (a.showOnce) await _repository.markDismissed(a.id);
   }
 

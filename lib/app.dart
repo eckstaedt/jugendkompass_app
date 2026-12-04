@@ -1,3 +1,6 @@
+import 'package:jugendkompass_app/domain/providers/feedback_card_provider.dart';
+import 'package:jugendkompass_app/presentation/widgets/toast/app_toast.dart';
+import 'package:jugendkompass_app/presentation/widgets/feedback/feedback_sheet.dart';
 import 'dart:ui';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -160,6 +163,9 @@ class _AppState extends ConsumerState<App> {
   void _onAppReady() {
     debugPrint('[App] App is ready');
     _isAppReady = true;
+
+    // Einmal pro Gerät nach Feedback fragen (wegklickbar)
+    FeedbackPrompt.schedule(_navigatorKey);
 
     // Process any pending notification
     if (_pendingNotificationData != null) {
@@ -360,6 +366,15 @@ class _MiniPlayerScaffoldState extends ConsumerState<_MiniPlayerScaffold> {
               ),
             ),
           ),
+
+        // ── Meldungen („Gespeichert“ …) als Glas-Pille über Navbar/Mini-Player ──
+        AppToastHost(
+          bottom: showBar
+              ? miniBarBottom + 72 + 10
+              : showNav
+                  ? navBottomMargin + 60 + 12
+                  : safeBottom + 24,
+        ),
       ],
     );
   }
@@ -446,7 +461,8 @@ class _PersistentNavBar extends ConsumerWidget {
                       context, Icons.mic_outlined, Icons.mic, context.tr('nav_podcast'), 2),
                   _item(context, Icons.video_library_outlined,
                       Icons.video_library, context.tr('nav_videos'), 3),
-                  _item(context, Icons.menu, Icons.menu, context.tr('nav_menu'), 4),
+                  _item(context, Icons.menu, Icons.menu, context.tr('nav_menu'), 4,
+                      badge: ref.watch(feedbackCardProvider)),
                 ],
               ),
             ),
@@ -457,7 +473,7 @@ class _PersistentNavBar extends ConsumerWidget {
   }
 
   Widget _item(BuildContext context, IconData icon, IconData selectedIcon,
-      String label, int index) {
+      String label, int index, {bool badge = false}) {
     final isSelected = selectedIndex == index;
     return Expanded(
       child: InkWell(
@@ -469,12 +485,37 @@ class _PersistentNavBar extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                isSelected ? selectedIcon : icon,
-                color: isSelected
-                    ? DesignTokens.primaryRed
-                    : DesignTokens.getTextSecondary(Theme.of(context).brightness),
-                size: 26,
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    isSelected ? selectedIcon : icon,
+                    color: isSelected
+                        ? DesignTokens.primaryRed
+                        : DesignTokens.getTextSecondary(Theme.of(context).brightness),
+                    size: 26,
+                    semanticLabel: badge ? '$label •' : null,
+                  ),
+                  if (badge)
+                    Positioned(
+                      top: -1,
+                      right: -3,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: DesignTokens.primaryRed,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? const Color(0xFF1C1C1E)
+                                : Colors.white,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 3),
               AnimatedContainer(

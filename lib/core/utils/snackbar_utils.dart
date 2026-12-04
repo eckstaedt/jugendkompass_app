@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:jugendkompass_app/presentation/widgets/toast/app_toast.dart';
 
-/// Utility class for showing consistent SnackBar messages throughout the app.
+/// Einheitliche Meldungen in der ganzen App.
+///
+/// Alle Meldungen erscheinen als gläserne Pille unten über der Navbar
+/// (bzw. über dem Mini-Player), siehe [AppToast]. Normale Meldungen sind grün,
+/// Fehler rot.
 class SnackBarUtils {
   SnackBarUtils._();
 
-  /// Show a snackbar. By default it appears at the top of the screen,
-  /// pass [topPosition] = false to show it at the bottom, above the
-  /// bottom navigation bar instead.
+  /// Zeigt eine Meldung. [backgroundColor] in Rot (oder [isError]) macht daraus
+  /// eine Fehlermeldung; [topPosition] wird nicht mehr verwendet (immer unten).
   static void show(
     BuildContext context,
     String message, {
@@ -14,41 +18,37 @@ class SnackBarUtils {
     Duration duration = const Duration(seconds: 3),
     SnackBarAction? action,
     bool topPosition = true,
+    bool isError = false,
   }) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: backgroundColor,
-        duration: duration,
-        action: action,
-        behavior: SnackBarBehavior.floating,
-        margin: topPosition
-            ? EdgeInsets.only(
-                bottom: MediaQuery.of(context).size.height - 150,
-                left: 16,
-                right: 16,
-              )
-            : const EdgeInsets.only(
-                bottom: 90,
-                left: 16,
-                right: 16,
-              ),
-      ),
+    AppToast.show(
+      message,
+      kind: isError || _isRed(backgroundColor) ? AppToastKind.error : AppToastKind.success,
+      duration: action != null && duration < const Duration(seconds: 4)
+          ? const Duration(seconds: 4)
+          : duration,
+      actionLabel: action?.label,
+      onAction: action?.onPressed,
     );
   }
 
-  /// Show an error snackbar at the top
+  /// Fehlermeldung (rote Pille)
   static void showError(BuildContext context, String message) {
-    show(context, message, backgroundColor: Colors.red);
+    show(context, message, isError: true);
   }
 
-  /// Show a success snackbar at the top
+  /// Erfolgsmeldung (grüne Pille)
   static void showSuccess(BuildContext context, String message) {
-    show(context, message, backgroundColor: Colors.green);
+    show(context, message);
   }
 
-  /// Show a success snackbar at the bottom, above the navigation bar.
+  /// Wie [showSuccess] (früher: unten statt oben – jetzt sind alle unten).
   static void showSuccessBottom(BuildContext context, String message) {
-    show(context, message, backgroundColor: Colors.green, topPosition: false);
+    show(context, message);
+  }
+
+  static bool _isRed(Color? color) {
+    if (color == null) return false;
+    final hsl = HSLColor.fromColor(color);
+    return (hsl.hue < 20 || hsl.hue > 340) && hsl.saturation > 0.4;
   }
 }

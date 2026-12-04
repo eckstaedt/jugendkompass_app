@@ -46,7 +46,8 @@ pod --version
 
 # Version/Build in Generated.xcconfig (das Vers-Widget übernimmt FLUTTER_BUILD_NUMBER)
 step "flutter build ios --config-only (enthält pod install)"
-retry flutter build ios --release --config-only --build-name="$APP_VERSION" --build-number="${CI_BUILD_NUMBER:-1}"
+retry flutter build ios --release --config-only --build-name="$APP_VERSION" --build-number="${CI_BUILD_NUMBER:-1}" \
+  --dart-define=GIT_REF="${CI_BRANCH:-}@$(printf %.7s "${CI_COMMIT:-}")"
 
 step "pod install (nur falls flutter es nicht schon erledigt hat)"
 cd ios

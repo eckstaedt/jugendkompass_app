@@ -89,6 +89,7 @@ flutter:
   assets:
     - dotenv
     - assets/images/
+    - assets/images/guides/
 
   # Inter is the single UI font (bundled, works offline). Bible texts keep
   # Merriweather via google_fonts.
