@@ -8,6 +8,10 @@ import UIKit
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     GeneratedPluginRegistrant.register(with: self)
+    // CarPlay-Kanal an dieselbe Engine hängen, die die Plugins bekommen (läuft auch ohne iPhone-Fenster).
+    if let registrar = self.registrar(forPlugin: "JugendkompassCarPlay") {
+      CarPlayBridge.shared.attach(messenger: registrar.messenger())
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 }

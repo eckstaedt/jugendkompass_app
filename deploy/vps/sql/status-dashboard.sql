@@ -68,7 +68,8 @@ create or replace function public.status_dashboard() returns jsonb
 language plpgsql stable security definer set search_path = public, extensions as $f$
 declare res jsonb;
 begin
-  if not coalesce(public.is_admin(auth.uid()), false) then
+  -- Admins (Status-Seite) und service_role (Ops-Bot)
+  if not (coalesce(public.is_admin(auth.uid()), false) or auth.role() = 'service_role') then
     raise exception 'Nur für Admins' using errcode = '42501';
   end if;
 
@@ -94,25 +95,42 @@ begin
       'verse_hours', (select coalesce(jsonb_object_agg(h, n), '{}') from (select lpad(notification_hour::text, 2, '0') h, count(*) n from device_tokens where fcm_token is not null and verse_notifications group by 1) x)),
 
     'activity', jsonb_build_object(
-      'active_24h', (select count(distinct device_id) from content_interactions where created_at > now() - interval '24 hours'),
-      'active_7d', (select count(distinct device_id) from content_interactions where created_at > now() - interval '7 days'),
+      'active_24h', (select count(distinct device_id) from (select device_id from app_analytics where created_at > now() - interval '24 hours'
+                      union select device_id from content_interactions where created_at > now() - interval '24 hours') a), -- App-Starts + Aufrufe
+      'active_7d', (select count(distinct device_id) from (select device_id from app_analytics where created_at > now() - interval '7 days'
+                      union select device_id from content_interactions where created_at > now() - interval '7 days') a), -- App-Starts + Aufrufe
       'views_24h', (select count(*) from content_interactions where created_at > now() - interval '24 hours'),
       'top_24h', (select coalesce(jsonb_agg(jsonb_build_object('title', t, 'type', ct, 'views', n) order by n desc), '[]') from (
                     select coalesce(content_title, content_id) t, content_type ct, count(*) n from content_interactions
                     where created_at > now() - interval '24 hours' group by 1, 2 order by 3 desc limit 8) x)),
 
     'versions', jsonb_build_object(
-      -- latest version per device seen in the last 30 days
-      'current', (select coalesce(jsonb_agg(jsonb_build_object('version', v, 'devices', n) order by n desc), '[]') from (
-                    select v, count(*) n from (
-                      select distinct on (device_id) device_id, app_version v from content_interactions
-                      where created_at > now() - interval '30 days' and app_version is not null and device_id is not null
-                      order by device_id, created_at desc) d group by 1) x),
-      -- devices first seen on 2.3.7, per hour (cumulative is computed in the page)
-      'adoption_237', (select coalesce(jsonb_agg(jsonb_build_object('hour', h, 'new', n) order by h), '[]') from (
-                    select date_trunc('hour', first_seen) h, count(*) n from (
-                      select device_id, min(created_at) first_seen from content_interactions
-                      where app_version like '2.3.7%' and device_id is not null group by 1) f group by 1) x)),
+      -- Alle Versionen dynamisch (nichts fest eingetragen): letzte Version je Gerät der letzten 30 Tage,
+      -- aus App-Starts (app_analytics) und Aufrufen (content_interactions), ohne Build-Nummer; je Version die Builds.
+      -- Reihenfolge nach Geräten (der Ops-Bot nimmt die ersten Einträge).
+      'current', (select coalesce(jsonb_agg(jsonb_build_object('version', v, 'devices', n, 'builds', b) order by n desc), '[]') from (
+                    select v, sum(c)::int n, jsonb_object_agg(coalesce(bld, '–'), c) b from (
+                      select split_part(av, '+', 1) v, nullif(split_part(av, '+', 2), '') bld, count(*) c from (
+                        select distinct on (device_id) device_id, av from (
+                          select device_id, app_version av, created_at from app_analytics
+                          where created_at > now() - interval '30 days' and device_id is not null and app_version is not null and app_version <> 'unknown'
+                          union all
+                          select device_id, app_version, created_at from content_interactions
+                          where created_at > now() - interval '30 days' and device_id is not null and app_version is not null and app_version <> 'unknown'
+                        ) s order by device_id, created_at desc) d group by 1, 2) g group by v) x),
+      -- Verbreitung: Geräte pro Tag, die eine Version zum ersten Mal genutzt haben (Versionen der letzten 90 Tage).
+      'adoption', (select coalesce(jsonb_agg(jsonb_build_object('version', v, 'day', d, 'new', n) order by v, d), '[]') from (
+                    select v, date_trunc('day', f) d, count(*) n from (
+                      select device_id, split_part(av, '+', 1) v, min(created_at) f from (
+                        select device_id, app_version av, created_at from app_analytics
+                        where device_id is not null and app_version is not null and app_version <> 'unknown'
+                        union all
+                        select device_id, app_version, created_at from content_interactions
+                        where device_id is not null and app_version is not null and app_version <> 'unknown'
+                      ) s group by 1, 2) f
+                    where v in (select split_part(app_version, '+', 1) from app_analytics group by 1 having min(created_at) > now() - interval '90 days'
+                                union select split_part(app_version, '+', 1) from content_interactions group by 1 having min(created_at) > now() - interval '90 days')
+                    group by 1, 2) x)),
 
     'pushes', (select coalesce(jsonb_agg(to_jsonb(p) order by p.created_at desc), '[]') from (
                  select id, category, title, sent, failed, opens, scheduled_later, created_at from push_reports
@@ -186,5 +204,5 @@ begin
 end $f$;
 
 revoke all on function public.status_dashboard() from public, anon;
-grant execute on function public.status_dashboard() to authenticated;
+grant execute on function public.status_dashboard() to authenticated, service_role;
 notify pgrst, 'reload schema';

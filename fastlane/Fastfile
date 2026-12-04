@@ -6,13 +6,15 @@
 #   fastlane android production from:<t>           diese Version aus Track <t> nach "production"
 # iOS:
 #   fastlane ios beta                    signierter Build (macOS) → TestFlight (nur ohne Xcode Cloud)
-#   fastlane ios submit_review           TestFlight-Build zur App-Store-Prüfung (läuft auch auf Linux)
+#   fastlane ios submit_review           TestFlight-Build zur App-Store-Prüfung (läuft auch auf Linux);
+#                                        mit IOS_WAIT_SINCE wartet es auf den Xcode-Cloud-Build
 #
 # Zugangsdaten kommen ausschließlich aus CI/CD-Variablen (siehe deploy/gitlab/README.md).
 
 require "json"
 require "tmpdir"
 require "fileutils"
+require "time"
 
 opt_out_usage
 
@@ -187,8 +189,31 @@ platform :ios do
     version = ENV["IOS_VERSION"].to_s.strip
     version = (ENV["APP_VERSION"].to_s.strip.empty? ? pubspec_version.first : ENV["APP_VERSION"]) if version.empty?
     build = ENV["IOS_BUILD_NUMBER"].to_s.strip
-    if build.empty?
-      # Build kommt von Xcode Cloud: neuesten TestFlight-Build dieser Version nehmen
+    since = ENV["IOS_WAIT_SINCE"].to_s.strip
+    app = Spaceship::ConnectAPI::App.find(BUNDLE_ID) || UI.user_error!("App #{BUNDLE_ID} nicht gefunden")
+    live = app.get_live_app_store_version
+    if live && live.version_string == version
+      UI.user_error!("iOS #{version} ist schon im App Store. Für ein neues Release version: in pubspec.yaml erhöhen.")
+    end
+    if build.empty? && !since.empty?
+      # Merge auf main: Xcode Cloud baut parallel. Warten, bis ein nach Pipeline-Start
+      # hochgeladener Build dieser Version fertig verarbeitet ist.
+      start = Time.parse(since)
+      deadline = Time.now + ENV.fetch("IOS_WAIT_MINUTES", "100").to_i * 60
+      loop do
+        api_key = asc_api_key # Token gilt nur 20 Min.; bei langem Warten neu erzeugen
+        b = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: version, sort: "-uploadedDate", limit: 10)
+                                        .find { |x| Time.parse(x.uploaded_date) >= start }
+        if b && b.processing_state == Spaceship::ConnectAPI::Build::ProcessingState::VALID
+          build = b.version
+          break
+        end
+        UI.user_error!("Kein fertiger Xcode-Cloud-Build für #{version} seit #{since} (Xcode Cloud prüfen)") if Time.now > deadline
+        UI.message(b ? "Build #{b.version}: #{b.processing_state} – warte …" : "Noch kein neuer Build von Xcode Cloud – warte …")
+        sleep 120
+      end
+    elsif build.empty?
+      # Von Hand: neuesten TestFlight-Build dieser Version nehmen
       build = latest_testflight_build_number(api_key: api_key, app_identifier: BUNDLE_ID, version: version).to_s
     end
     UI.success("Reiche iOS #{version} (#{build}) zur Prüfung ein")

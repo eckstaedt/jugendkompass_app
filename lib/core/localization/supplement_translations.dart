@@ -57,6 +57,27 @@ const Map<String, Map<String, String>> supplementTranslations = {
   'open_preview': {
     'de': 'Öffnen', 'en': 'Open', 'ru': 'Открыть', 'es': 'Abrir', 'pl': 'Otwórz', 'tr': 'Aç', 'he': 'פתח',
   },
+  // ── CarPlay ─────────────────────────────────────────────────────────────
+  'carplay_categories': {
+    'de': 'Kategorien', 'en': 'Categories', 'ru': 'Категории', 'es': 'Categorías',
+    'pl': 'Kategorie', 'tr': 'Kategoriler', 'he': 'קטגוריות',
+  },
+  'carplay_empty': {
+    'de': 'Noch keine Inhalte', 'en': 'No content yet', 'ru': 'Пока нет материалов', 'es': 'Aún no hay contenido',
+    'pl': 'Brak treści', 'tr': 'Henüz içerik yok', 'he': 'אין עדיין תוכן',
+  },
+  'carplay_reload': {
+    'de': 'Tippen zum Neuladen', 'en': 'Tap to reload', 'ru': 'Нажмите, чтобы обновить', 'es': 'Toca para recargar',
+    'pl': 'Dotknij, aby odświeżyć', 'tr': 'Yenilemek için dokun', 'he': 'הקש לטעינה מחדש',
+  },
+  'carplay_other': {
+    'de': 'Weitere', 'en': 'More', 'ru': 'Другое', 'es': 'Otros',
+    'pl': 'Inne', 'tr': 'Diğer', 'he': 'עוד',
+  },
+  'carplay_play_error': {
+    'de': 'Wiedergabe nicht möglich', 'en': 'Playback not possible', 'ru': 'Воспроизведение невозможно', 'es': 'No se puede reproducir',
+    'pl': 'Odtwarzanie niemożliwe', 'tr': 'Oynatma mümkün değil', 'he': 'לא ניתן להפעיל',
+  },
   // ── Search: nothing found ───────────────────────────────────────────────
   'search_empty_verse': {
     'de': '„Bittet, so wird euch gegeben; sucht, so werdet ihr finden; klopft an, so wird euch aufgetan.“',

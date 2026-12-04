@@ -16,6 +16,7 @@ import 'package:jugendkompass_app/core/services/home_widget_service.dart'
     if (dart.library.html) 'package:jugendkompass_app/stubs/home_widget_service_stub.dart';
 import 'package:jugendkompass_app/core/services/local_verse_notification_service.dart';
 import 'package:jugendkompass_app/core/services/analytics_service.dart';
+import 'package:jugendkompass_app/core/services/carplay_service.dart';
 
 // Mobile-only imports
 import 'package:firebase_core/firebase_core.dart'
@@ -114,5 +115,9 @@ Future<void> main() async {
     await WebAudioController().init();
   }
 
-  runApp(const ProviderScope(child: App()));
+  // Ein Container für App und CarPlay (CarPlay läuft auch ohne iPhone-Fenster/Widgets)
+  final container = ProviderContainer();
+  CarPlayService.init(container);
+
+  runApp(UncontrolledProviderScope(container: container, child: const App()));
 }
