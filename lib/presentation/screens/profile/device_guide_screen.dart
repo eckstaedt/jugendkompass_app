@@ -10,7 +10,7 @@ import 'package:jugendkompass_app/domain/providers/audio_player_provider.dart';
 import 'package:jugendkompass_app/domain/providers/language_provider.dart';
 
 /// Kurze Anleitungen aus den Einstellungen: Vers-Widget und Apple CarPlay.
-enum DeviceGuide { widget, carPlay }
+enum DeviceGuide { widget, carPlay, androidAuto }
 
 class DeviceGuideScreen extends ConsumerWidget {
   const DeviceGuideScreen({super.key, required this.guide});
@@ -57,6 +57,19 @@ class DeviceGuideScreen extends ConsumerWidget {
         ];
         hints = [
           context.tr('guide_carplay_hint_missing'),
+          context.tr('guide_carplay_hint_safety'),
+        ];
+      case DeviceGuide.androidAuto:
+        title = 'Android Auto';
+        intro = context.tr('guide_carplay_intro');
+        illustration = const _CarPlayIllustration(android: true);
+        steps = [
+          context.tr('guide_aa_1'),
+          context.tr('guide_aa_2'),
+          context.tr('guide_carplay_3'),
+        ];
+        hints = [
+          context.tr('guide_aa_hint_missing'),
           context.tr('guide_carplay_hint_safety'),
         ];
     }
@@ -244,13 +257,19 @@ class _WidgetIllustration extends StatelessWidget {
   }
 }
 
-/// Nachbau der CarPlay-Oberfläche der App (Liste „Audios“ mit Tab-Leiste), mit echten Audios.
+/// Nachbau der Auto-Oberfläche der App (Liste „Audios“ mit Tab-Leiste), mit echten Audios.
+/// [android]: im Stil von Android Auto (runde Symbole, andere Akzentfarbe), sonst CarPlay.
 class _CarPlayIllustration extends ConsumerWidget {
-  const _CarPlayIllustration();
+  const _CarPlayIllustration({this.android = false});
+
+  final bool android;
 
   static const _bg = Color(0xFF0E0E10);
   static const _row = Color(0xFF1C1C1F);
   static const _blue = Color(0xFF0A84FF);
+  static const _androidBlue = Color(0xFF8AB4F8);
+
+  Color get _accent => android ? _androidBlue : _blue;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -274,9 +293,9 @@ class _CarPlayIllustration extends ConsumerWidget {
             color: _bg,
             child: Row(
               children: [
-                // CarPlay-Seitenleiste
+                // Seitenleiste (CarPlay-Dock bzw. Android-Auto-Leiste)
                 Container(
-                  width: 44,
+                  width: 46,
                   color: const Color(0xFF151517),
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Column(
@@ -284,10 +303,11 @@ class _CarPlayIllustration extends ConsumerWidget {
                       Text('9:41', style: AppFonts.uiStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white)),
                       const Spacer(),
                       _dock(Icons.map_rounded, const Color(0xFF34C759)),
-                      _dock(Icons.music_note_rounded, const Color(0xFFFF2D55)),
+                      _dock(Icons.music_note_rounded, android ? const Color(0xFFF4B400) : const Color(0xFFFF2D55)),
                       _dockLogo(),
                       const Spacer(),
-                      const Icon(Icons.apps_rounded, color: Colors.white70, size: 18),
+                      Icon(android ? Icons.apps_rounded : Icons.grid_view_rounded,
+                          color: Colors.white70, size: 18),
                     ],
                   ),
                 ),
@@ -303,7 +323,7 @@ class _CarPlayIllustration extends ConsumerWidget {
                               style: AppFonts.uiStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
                             ),
                             const Spacer(),
-                            const Icon(Icons.graphic_eq_rounded, color: _blue, size: 18),
+                            Icon(Icons.graphic_eq_rounded, color: _accent, size: 18),
                           ],
                         ),
                       ),
@@ -344,24 +364,35 @@ class _CarPlayIllustration extends ConsumerWidget {
     );
   }
 
+  static const _dockSize = 28.0;
+
+  BorderRadius get _dockRadius => BorderRadius.circular(android ? _dockSize / 2 : 7);
+
   Widget _dock(IconData icon, Color color) => Container(
-        width: 26,
-        height: 26,
+        width: _dockSize,
+        height: _dockSize,
         margin: const EdgeInsets.symmetric(vertical: 4),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+        decoration: BoxDecoration(color: color, borderRadius: _dockRadius),
         child: Icon(icon, size: 16, color: Colors.white),
       );
 
+  /// Das echte App-Symbol (wie es im Auto erscheint), nicht das freigestellte Logo:
+  /// das wirkt so klein wie ein Verbotsschild.
   Widget _dockLogo() => Container(
-        width: 26,
-        height: 26,
+        width: _dockSize,
+        height: _dockSize,
         margin: const EdgeInsets.symmetric(vertical: 4),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: _dockRadius,
+          border: Border.all(color: Colors.white, width: 1.5),
         ),
-        padding: const EdgeInsets.all(1),
-        child: Image.asset('assets/images/logo.png', fit: BoxFit.contain),
+        clipBehavior: Clip.antiAlias,
+        child: Image.asset(
+          'assets/images/app_icon_small.png',
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+        ),
       );
 
   Widget _listRow(AudioModel? audio, int index) {
@@ -434,7 +465,7 @@ class _CarPlayIllustration extends ConsumerWidget {
       );
 
   Widget _tab(IconData icon, String label, bool active) {
-    final color = active ? _blue : Colors.white54;
+    final color = active ? _accent : Colors.white54;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

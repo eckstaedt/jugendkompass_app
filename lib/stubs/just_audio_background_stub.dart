@@ -8,6 +8,7 @@ class JustAudioBackground {
     bool? androidNotificationOngoing,
     bool? androidStopForegroundOnPause,
     Color? notificationColor,
+    Map<String, dynamic>? androidBrowsableRootExtras,
   }) async {
     // No-op on web
   }

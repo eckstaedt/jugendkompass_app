@@ -219,7 +219,7 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
 
-            // ── Extras: Widget (und CarPlay, sobald freigegeben) ────────
+            // ── Extras: Widget, CarPlay (iOS) / Android Auto ────────────
             if (showWidgetGuide)
               _SettingsGroup(
                 title: context.tr('settings_extras'),
@@ -237,6 +237,13 @@ class ProfileScreen extends ConsumerWidget {
                       title: 'Apple CarPlay',
                       subtitle: context.tr('settings_carplay_subtitle'),
                       onTap: () => open(const DeviceGuideScreen(guide: DeviceGuide.carPlay)),
+                    ),
+                  if (!isIOS && !kIsWeb)
+                    _SettingsTile(
+                      icon: Icons.directions_car_rounded,
+                      title: 'Android Auto',
+                      subtitle: context.tr('settings_carplay_subtitle'),
+                      onTap: () => open(const DeviceGuideScreen(guide: DeviceGuide.androidAuto)),
                     ),
                 ],
               ),

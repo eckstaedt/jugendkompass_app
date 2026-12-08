@@ -16,6 +16,7 @@ import 'package:jugendkompass_app/core/services/home_widget_service.dart'
     if (dart.library.html) 'package:jugendkompass_app/stubs/home_widget_service_stub.dart';
 import 'package:jugendkompass_app/core/services/local_verse_notification_service.dart';
 import 'package:jugendkompass_app/core/services/analytics_service.dart';
+import 'package:jugendkompass_app/core/services/android_auto_service.dart';
 import 'package:jugendkompass_app/core/services/carplay_service.dart';
 
 // Mobile-only imports
@@ -107,6 +108,8 @@ Future<void> main() async {
       androidNotificationOngoing: true,
       androidStopForegroundOnPause: true,
       notificationColor: const Color(0xFF2B6CB0),
+      // Android Auto: Darstellung des Menüs, Sprachsuche
+      androidBrowsableRootExtras: AndroidAutoService.rootExtras,
     );
   }
 
@@ -115,9 +118,10 @@ Future<void> main() async {
     await WebAudioController().init();
   }
 
-  // Ein Container für App und CarPlay (CarPlay läuft auch ohne iPhone-Fenster/Widgets)
+  // Ein Container für App, CarPlay und Android Auto (beide laufen auch ohne Fenster/Widgets)
   final container = ProviderContainer();
   CarPlayService.init(container);
+  AndroidAutoService.init(container);
 
   runApp(UncontrolledProviderScope(container: container, child: const App()));
 }

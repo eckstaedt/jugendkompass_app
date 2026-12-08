@@ -83,6 +83,11 @@ dev_dependencies:
   # Native Splash Screen Generator
   flutter_native_splash: ^2.4.7
 
+# Angepasste Kopie mit Android-Auto-Menü (siehe third_party/just_audio_background/JUGENDKOMPASS.md)
+dependency_overrides:
+  just_audio_background:
+    path: third_party/just_audio_background
+
 flutter:
   uses-material-design: true
 
