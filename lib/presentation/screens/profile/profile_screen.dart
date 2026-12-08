@@ -939,4 +939,4 @@ const _gitRef = String.fromEnvironment('GIT_REF');
 
 /// Die CarPlay-Technik ist schon in der App, in der Oberfläche wird sie aber erst erwähnt,
 /// wenn Apple das Entitlement `com.apple.developer.carplay-audio` erteilt hat.
-const bool kShowCarPlayGuide = false;
+const bool kShowCarPlayGuide = true;
