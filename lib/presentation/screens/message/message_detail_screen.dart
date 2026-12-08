@@ -16,6 +16,7 @@ import 'package:jugendkompass_app/domain/providers/post_view_count_provider.dart
 import 'package:jugendkompass_app/presentation/widgets/common/cors_network_image.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/html_inline_image.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/like_button.dart';
+import 'package:jugendkompass_app/presentation/widgets/audio/content_audio_button.dart';
 import 'package:intl/intl.dart';
 
 class MessageDetailScreen extends ConsumerStatefulWidget {
@@ -176,6 +177,17 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
             ),
             const SizedBox(height: 8),
             LikeButton(contentId: message.id, contentType: 'message'),
+            // Audio zur Kurznachricht (optional)
+            if (message.hasAudio) ...[
+              const SizedBox(height: 16),
+              ContentAudioButton(
+                audioId: 'message-${message.id}',
+                url: message.audioUrl!,
+                title: HtmlUtils.stripHtml(message.displayTitle),
+                imageUrl: message.imageUrl,
+                label: context.tr('listen_to_message'),
+              ),
+            ],
             const SizedBox(height: 16),
             // Message body rendered as HTML (images in the text are shown
             // in their original aspect ratio)

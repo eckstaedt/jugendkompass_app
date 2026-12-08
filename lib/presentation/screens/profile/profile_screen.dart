@@ -219,7 +219,7 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
 
-            // ── Extras: Widget und CarPlay ──────────────────────────────
+            // ── Extras: Widget (und CarPlay, sobald freigegeben) ────────
             if (showWidgetGuide)
               _SettingsGroup(
                 title: context.tr('settings_extras'),
@@ -230,7 +230,8 @@ class ProfileScreen extends ConsumerWidget {
                     subtitle: context.tr('settings_widget_subtitle'),
                     onTap: () => open(const DeviceGuideScreen(guide: DeviceGuide.widget)),
                   ),
-                  if (isIOS)
+                  // CarPlay-Anleitung erst zeigen, wenn Apple das CarPlay-Entitlement erteilt hat
+                  if (isIOS && kShowCarPlayGuide)
                     _SettingsTile(
                       icon: Icons.directions_car_rounded,
                       title: 'Apple CarPlay',
@@ -935,3 +936,7 @@ class _FeedbackCard extends ConsumerWidget {
 
 /// Branch@Commit des Builds (von Xcode Cloud gesetzt), um Testbuilds zuzuordnen.
 const _gitRef = String.fromEnvironment('GIT_REF');
+
+/// Die CarPlay-Technik ist schon in der App, in der Oberfläche wird sie aber erst erwähnt,
+/// wenn Apple das Entitlement `com.apple.developer.carplay-audio` erteilt hat.
+const bool kShowCarPlayGuide = false;

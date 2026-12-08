@@ -194,6 +194,15 @@ const Map<String, Map<String, String>> supplementTranslations = {
     'tr': 'Dürtüyü dinle',
     'he': 'האזינו להשראה',
   },
+  'listen_to_message': {
+    'de': 'Anhören',
+    'en': 'Listen',
+    'ru': 'Слушать',
+    'es': 'Escuchar',
+    'pl': 'Posłuchaj',
+    'tr': 'Dinle',
+    'he': 'האזינו',
+  },
   // ── Einstellungen: Extras (Widget, CarPlay) ─────────────────────────────
   'settings_general': {
     'de': 'Allgemein',

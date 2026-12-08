@@ -6,6 +6,8 @@ class MessageModel {
   final String message;
   final String? contentId;
   final String? imageUrl;
+  /// Optionale MP3 zur Kurznachricht (ab 2.3.10, Spalte messages.audio_url)
+  final String? audioUrl;
   final String? createdBy;
   final DateTime createdAt;
 
@@ -15,6 +17,7 @@ class MessageModel {
     required this.message,
     this.contentId,
     this.imageUrl,
+    this.audioUrl,
     this.createdBy,
     required this.createdAt,
   });
@@ -26,6 +29,9 @@ class MessageModel {
       message: json['message'] as String? ?? '',
       contentId: json['content_id']?.toString(),
       imageUrl: json['image_url'] as String?,
+      audioUrl: (json['audio_url'] as String?)?.trim().isEmpty ?? true
+          ? null
+          : (json['audio_url'] as String).trim(),
       createdBy: json['created_by']?.toString(),
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
@@ -40,6 +46,7 @@ class MessageModel {
       'message': message,
       'content_id': contentId,
       'image_url': imageUrl,
+      'audio_url': audioUrl,
       'created_by': createdBy,
       'created_at': createdAt.toIso8601String(),
     };
@@ -51,6 +58,7 @@ class MessageModel {
     String? message,
     String? contentId,
     String? imageUrl,
+    String? audioUrl,
     String? createdBy,
     DateTime? createdAt,
   }) {
@@ -60,6 +68,7 @@ class MessageModel {
       message: message ?? this.message,
       contentId: contentId ?? this.contentId,
       imageUrl: imageUrl ?? this.imageUrl,
+      audioUrl: audioUrl ?? this.audioUrl,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -76,4 +85,6 @@ class MessageModel {
   }
 
   String get body => message;
+
+  bool get hasAudio => audioUrl != null;
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jugendkompass_app/data/models/impulse_model.dart';
+import 'package:jugendkompass_app/data/models/message_model.dart';
 
 void main() {
   final base = {
@@ -20,5 +21,13 @@ void main() {
     final i = ImpulseModel.fromJson({...base, 'audio_url': 'https://api.jugendkompass.com/x.mp3'});
     expect(i.hasAudio, isTrue);
     expect(i.toJson()['audio_url'], 'https://api.jugendkompass.com/x.mp3');
+  });
+
+  test('Kurznachricht mit und ohne Audio', () {
+    final m = {'id': '5', 'message': 'Hallo', 'created_at': '2026-12-08T10:00:00Z'};
+    expect(MessageModel.fromJson(m).hasAudio, isFalse);
+    final withAudio = MessageModel.fromJson({...m, 'audio_url': 'https://x/y.mp3'});
+    expect(withAudio.hasAudio, isTrue);
+    expect(withAudio.copyWith(title: 'T').audioUrl, 'https://x/y.mp3');
   });
 }
