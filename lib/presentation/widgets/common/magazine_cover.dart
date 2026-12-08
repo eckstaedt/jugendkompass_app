@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/cors_network_image.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/skeleton_loading.dart';
 
 /// Shows an edition cover as a printed magazine: A4 format, a few paper
 /// pages peeking out at the right and bottom edge, a soft binding shadow on
@@ -11,7 +12,12 @@ class MagazineCover extends StatelessWidget {
     required this.imageUrl,
     this.maxWidth = 230,
     this.widthFactor = 0.56,
+    this.fillWidth = false,
   });
+
+  /// Heft füllt die verfügbare Breite (z. B. eine Kachel im Ausgaben-Raster)
+  /// statt zentriert in eigener Größe.
+  final bool fillWidth;
 
   final String imageUrl;
 
@@ -31,9 +37,11 @@ class MagazineCover extends StatelessWidget {
       final available = constraints.maxWidth.isFinite
           ? constraints.maxWidth
           : MediaQuery.sizeOf(context).width;
-      final width = (available * widthFactor).clamp(120.0, maxWidth);
-      final height = width * _aspect;
       const extra = _pages * _pageStep;
+      final width = fillWidth
+          ? (available - extra).clamp(40.0, double.infinity)
+          : (available * widthFactor).clamp(120.0, maxWidth);
+      final height = width * _aspect;
 
       return Center(
         child: SizedBox(
@@ -111,7 +119,11 @@ class _Cover extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          CorsNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover),
+          CorsNetworkImage(
+            imageUrl: imageUrl,
+            fit: BoxFit.cover,
+            placeholder: const AreaSkeleton(),
+          ),
           // Binding: darker spine with a thin highlight next to it.
           const DecoratedBox(
             decoration: BoxDecoration(
