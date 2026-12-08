@@ -6,4 +6,4 @@
 alter table public.impulses add column if not exists audio_url text;
 
 comment on column public.impulses.audio_url is
-  'Öffentliche URL einer MP3 zum Impuls (optional, Storage-Bucket audios). Ab App 2.3.9.';
+  'Öffentliche URL einer MP3 zum Impuls (optional, Storage-Bucket audios). Ab App 2.3.10.';

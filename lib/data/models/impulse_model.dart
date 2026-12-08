@@ -6,7 +6,7 @@ class ImpulseModel {
   final DateTime date; // Required date field
   final String impulseText;
   final String? imageUrl; // Nullable in impulses table
-  /// Optionale MP3 zum Impuls (ab 2.3.9, Spalte impulses.audio_url)
+  /// Optionale MP3 zum Impuls (ab 2.3.10, Spalte impulses.audio_url)
   final String? audioUrl;
   final DateTime createdAt;
 
