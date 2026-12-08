@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/content_preview.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/skeleton_loading.dart';
 import 'package:flutter/material.dart';
@@ -123,6 +124,25 @@ class _ImpulseCardState extends ConsumerState<ImpulseCard>
                             Icons.image_outlined,
                             color: DesignTokens.primaryRed,
                             size: 48,
+                          ),
+                        ),
+                      ),
+                    // Kopfhörer-Symbol, wenn der Impuls ein Audio hat
+                    if (impulse.hasAudio)
+                      Positioned(
+                        top: 12,
+                        right: 12,
+                        child: Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.headphones_rounded,
+                            size: 18,
+                            color: Colors.white,
+                            semanticLabel: context.tr('listen_to_impulse'),
                           ),
                         ),
                       ),

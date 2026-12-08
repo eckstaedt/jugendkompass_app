@@ -30,6 +30,7 @@ class ImpulseRepository {
           date: impulses[i].date,
           impulseText: rows[i]['impulse_text'] as String,
           imageUrl: impulses[i].imageUrl,
+          audioUrl: impulses[i].audioUrl,
           createdAt: impulses[i].createdAt,
           status: impulses[i].status,
         ),
@@ -58,6 +59,7 @@ class ImpulseRepository {
             date,
             impulse_text,
             image_url,
+            audio_url,
             created_at,
             content!content_id(
               status
@@ -126,6 +128,7 @@ class ImpulseRepository {
             date,
             impulse_text,
             image_url,
+            audio_url,
             created_at,
             content!content_id(
               status
@@ -168,6 +171,7 @@ class ImpulseRepository {
             date,
             impulse_text,
             image_url,
+            audio_url,
             created_at,
             content!content_id(
               status
@@ -225,6 +229,7 @@ class ImpulseRepository {
             date,
             impulse_text,
             image_url,
+            audio_url,
             created_at,
             content!content_id(
               status

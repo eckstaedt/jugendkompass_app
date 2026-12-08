@@ -6,6 +6,8 @@ class ImpulseModel {
   final DateTime date; // Required date field
   final String impulseText;
   final String? imageUrl; // Nullable in impulses table
+  /// Optionale MP3 zum Impuls (ab 2.3.9, Spalte impulses.audio_url)
+  final String? audioUrl;
   final DateTime createdAt;
 
   // Optional fields from content table (via content_id FK join)
@@ -18,6 +20,7 @@ class ImpulseModel {
     required this.date,
     required this.impulseText,
     this.imageUrl,
+    this.audioUrl,
     required this.createdAt,
     this.status,
   });
@@ -32,6 +35,9 @@ class ImpulseModel {
           : DateTime.now(),
       impulseText: json['impulse_text'] as String? ?? '',
       imageUrl: json['image_url'] as String?,
+      audioUrl: (json['audio_url'] as String?)?.trim().isEmpty ?? true
+          ? null
+          : (json['audio_url'] as String).trim(),
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
           : DateTime.now(),
@@ -47,11 +53,14 @@ class ImpulseModel {
       'date': date.toIso8601String().split('T')[0], // Date only (YYYY-MM-DD)
       'impulse_text': impulseText,
       'image_url': imageUrl,
+      'audio_url': audioUrl,
       'created_at': createdAt.toIso8601String(),
     };
   }
 
   // Helper getters for UI
+  bool get hasAudio => audioUrl != null;
+
   String get displayTitle => title.isNotEmpty ? title : 'Impuls';
 
   // Calculate duration based on text length

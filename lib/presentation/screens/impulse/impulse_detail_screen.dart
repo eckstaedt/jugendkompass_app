@@ -13,6 +13,8 @@ import 'package:jugendkompass_app/data/models/collection_item_model.dart';
 import 'package:jugendkompass_app/data/models/read_history_item_model.dart';
 import 'package:jugendkompass_app/domain/providers/collection_provider.dart';
 import 'package:jugendkompass_app/domain/providers/audio_player_provider.dart';
+import 'package:jugendkompass_app/data/models/audio_model.dart';
+import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart' show currentAudioNotifier;
 import 'package:jugendkompass_app/domain/providers/read_history_provider.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/cors_network_image.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
@@ -254,6 +256,12 @@ class _ImpulseDetailScreenState extends ConsumerState<ImpulseDetailScreen> {
               ],
             ),
 
+            // Audio zum Impuls (optional) – gleicher Player wie bei Artikeln
+            if (impulse.hasAudio) ...[
+              const SizedBox(height: 20),
+              _ImpulseAudioButton(impulse: impulse, title: HtmlUtils.stripHtml(displayTitle)),
+            ],
+
                   const SizedBox(height: 32),
 
                   // HTML Content
@@ -336,6 +344,77 @@ class _ImpulseDetailScreenState extends ConsumerState<ImpulseDetailScreen> {
           ],
         ),
       )),
+    );
+  }
+}
+
+/// Play/Pause-Knopf für das Audio eines Impulses (Mini-Player, Sperrbildschirm wie bei Artikeln).
+class _ImpulseAudioButton extends ConsumerWidget {
+  const _ImpulseAudioButton({required this.impulse, required this.title});
+
+  final ImpulseModel impulse;
+  final String title;
+
+  String get _audioId => 'impulse-${impulse.id}';
+
+  Future<void> _play(BuildContext context, WidgetRef ref) async {
+    final audio = AudioModel(
+      id: _audioId,
+      url: impulse.audioUrl!,
+      title: title,
+      thumbnailUrl: impulse.imageUrl,
+      artist: 'Jugendkompass',
+    );
+    try {
+      ref.read(audioQueueProvider.notifier).state = [audio];
+      ref.read(currentQueueIndexProvider.notifier).state = 0;
+      ref.read(currentAudioProvider.notifier).state = audio;
+      currentAudioNotifier.value = audio;
+      await ref.read(audioServiceProvider).setQueue([audio], startIndex: 0);
+    } catch (e) {
+      if (context.mounted) {
+        SnackBarUtils.showError(context, AppTranslations.t('error_playing'));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(currentAudioProvider);
+    final isPlaying = ref.watch(isPlayingProvider);
+    final isThis = current?.id == _audioId;
+    final isThisPlaying = isThis && isPlaying;
+
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: () async {
+          final service = ref.read(audioServiceProvider);
+          if (isThisPlaying) {
+            await service.pause();
+          } else if (isThis) {
+            await service.resume();
+          } else {
+            await _play(context, ref);
+          }
+        },
+        icon: Icon(isThisPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+        label: Text(
+          isThisPlaying
+              ? context.tr('pause')
+              : isThis
+                  ? context.tr('continue_listening')
+                  : context.tr('listen_to_impulse'),
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: DesignTokens.primaryRed,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DesignTokens.radiusButtons),
+          ),
+        ),
+      ),
     );
   }
 }

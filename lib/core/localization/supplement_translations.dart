@@ -184,6 +184,16 @@ const Map<String, Map<String, String>> supplementTranslations = {
     'tr': 'Şimdi değil',
     'he': 'לא עכשיו',
   },
+  // ── Impuls mit Audio ────────────────────────────────────────────────────
+  'listen_to_impulse': {
+    'de': 'Impuls anhören',
+    'en': 'Listen to impulse',
+    'ru': 'Слушать импульс',
+    'es': 'Escuchar el impulso',
+    'pl': 'Posłuchaj impulsu',
+    'tr': 'Dürtüyü dinle',
+    'he': 'האזינו להשראה',
+  },
   // ── Einstellungen: Extras (Widget, CarPlay) ─────────────────────────────
   'settings_general': {
     'de': 'Allgemein',
