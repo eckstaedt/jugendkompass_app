@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/services/app_image_cache.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
@@ -413,7 +414,8 @@ class _CarPlayIllustration extends ConsumerWidget {
                 height: 30,
                 child: image != null
                     ? CachedNetworkImage(
-                        imageUrl: image,
+                        imageUrl: AppImageCache.sized(image, 30),
+                        cacheManager: AppImageCache.manager,
                         fit: BoxFit.cover,
                         errorWidget: (_, _, _) => _placeholderImage(),
                         placeholder: (_, _) => _placeholderImage(),

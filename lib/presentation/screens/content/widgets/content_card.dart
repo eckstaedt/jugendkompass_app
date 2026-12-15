@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/services/app_image_cache.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/skeleton_loading.dart';
 import 'package:jugendkompass_app/data/services/image_localizer.dart';
 import 'package:flutter/material.dart';
@@ -41,7 +42,8 @@ class ContentCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     CachedNetworkImage(
-                      imageUrl: ImageLocalizer.url(content.thumbnailUrl!),
+                      imageUrl: AppImageCache.sized(ImageLocalizer.url(content.thumbnailUrl!), 240),
+                      cacheManager: AppImageCache.manager,
                       fit: BoxFit.cover,
                       placeholder: (context, url) => Container(
                         color: colorScheme.surfaceContainerHighest,

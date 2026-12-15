@@ -70,7 +70,6 @@ class AudioRepository {
               id,
               title,
               created_at,
-              body,
               image_url,
               category_id,
               content_id,
@@ -90,6 +89,27 @@ class AudioRepository {
     } catch (e) {
       throw Exception('Fehler beim Laden der Audios: $e');
     }
+  }
+
+  /// Article texts of all audio posts (audio id → body, translated), only for
+  /// full-text search. Kept out of [getAudioList] on purpose: the texts are ~2 MB
+  /// and made the podcast list load slowly.
+  Future<Map<String, String>> getAudioBodies(String language) async {
+    final rows = await _supabase
+        .from(SupabaseConstants.audiosTable)
+        .select('id, posts!audio_id(id, body, content_id)');
+    final posts = <Map<String, dynamic>>[];
+    for (final raw in rows as List) {
+      final joined = (raw as Map)['posts'];
+      final post = joined is List && joined.isNotEmpty ? joined[0] : joined;
+      if (post is! Map) continue;
+      posts.add({...Map<String, dynamic>.from(post), 'audio_id': raw['id']});
+    }
+    await _localizer.localizeContentRows(posts, language, fields: const {'body': 'body'});
+    return {
+      for (final p in posts)
+        if (p['body'] is String) p['audio_id'].toString(): p['body'] as String,
+    };
   }
 
   /// Get audio by ID with metadata from posts table

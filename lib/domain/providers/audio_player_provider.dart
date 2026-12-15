@@ -64,6 +64,13 @@ final audioListProvider = FutureProvider<List<AudioModel>>((ref) async {
   return await repository.getAudioListLocalized(language);
 });
 
+/// Article texts of the audios (audio id → body), loaded only when searching.
+final audioBodiesProvider = FutureProvider<Map<String, String>>((ref) async {
+  final repository = ref.watch(audioRepositoryProvider);
+  final language = ref.watch(languageProvider).locale.languageCode;
+  return repository.getAudioBodies(language);
+});
+
 final currentAudioProvider = StateProvider<AudioModel?>((ref) => null);
 
 final isPlayingProvider = Provider<bool>((ref) {

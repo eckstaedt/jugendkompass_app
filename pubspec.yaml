@@ -1,7 +1,7 @@
 name: jugendkompass_app
 description: "Dein täglicher Begleiter"
 publish_to: 'none'
-version: 2.3.11+75
+version: 2.3.12+76
 
 environment:
   sdk: ^3.10.8
@@ -22,6 +22,7 @@ dependencies:
 
   # UI Components
   cached_network_image: ^3.3.1
+  flutter_cache_manager: ^3.4.1
   flutter_svg: ^2.0.10
   shimmer: ^3.0.0
   # Custom fonts via Google Fonts package (use latest version to avoid constant evaluation bug)

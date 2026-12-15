@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/services/app_image_cache.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/skeleton_loading.dart';
 import 'package:jugendkompass_app/data/services/image_localizer.dart';
 import 'dart:ui';
@@ -186,7 +187,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
               child: ImageFiltered(
                 imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
                 child: CachedNetworkImage(
-                  imageUrl: ImageLocalizer.url(currentAudio.imageUrl!),
+                  imageUrl: AppImageCache.sized(ImageLocalizer.url(currentAudio.imageUrl!), 120),
+                  cacheManager: AppImageCache.manager,
                   fit: BoxFit.cover,
                   errorWidget: (_, _, _) => Container(
                     color: brightness == Brightness.dark
@@ -359,7 +361,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                                   DesignTokens.radiusLargeCards),
                               child: currentAudio.imageUrl != null
                                   ? CachedNetworkImage(
-                                      imageUrl: ImageLocalizer.url(currentAudio.imageUrl!),
+                                      imageUrl: AppImageCache.sized(ImageLocalizer.url(currentAudio.imageUrl!), 360),
+                                      cacheManager: AppImageCache.manager,
                                       fit: BoxFit.cover,
                                       placeholder: (_, _) => Container(
                                         color: theme.colorScheme
@@ -665,7 +668,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                                             BorderRadius.circular(8),
                                         child: audio.imageUrl != null
                                             ? CachedNetworkImage(
-                                                imageUrl: ImageLocalizer.url(audio.imageUrl!),
+                                                imageUrl: AppImageCache.sized(ImageLocalizer.url(audio.imageUrl!), 44),
+                                                cacheManager: AppImageCache.manager,
                                                 width: 44,
                                                 height: 44,
                                                 fit: BoxFit.cover,
@@ -820,8 +824,9 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                                                       ),
                                                       child: audio.imageUrl != null
                                                           ? CachedNetworkImage(
-                                                              imageUrl: ImageLocalizer.url(
-                                                                  audio.imageUrl!),
+                                                              imageUrl: AppImageCache.sized(ImageLocalizer.url(
+                                                                  audio.imageUrl!), 130),
+                                                              cacheManager: AppImageCache.manager,
                                                               width: 130,
                                                               height: 72,
                                                               fit: BoxFit.cover,

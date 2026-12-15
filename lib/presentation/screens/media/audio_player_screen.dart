@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/services/app_image_cache.dart';
 import 'package:jugendkompass_app/data/services/image_localizer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,7 +61,8 @@ class AudioPlayerScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(16),
                         child: currentAudio.imageUrl != null
                             ? CachedNetworkImage(
-                                imageUrl: ImageLocalizer.url(currentAudio.imageUrl!),
+                                imageUrl: AppImageCache.sized(ImageLocalizer.url(currentAudio.imageUrl!), 200),
+                                cacheManager: AppImageCache.manager,
                                 width: 200,
                                 height: 200,
                                 fit: BoxFit.cover,
@@ -232,7 +234,8 @@ class AudioPlayerScreen extends ConsumerWidget {
                             ? ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
                                 child: CachedNetworkImage(
-                                  imageUrl: ImageLocalizer.url(audio.imageUrl!),
+                                  imageUrl: AppImageCache.sized(ImageLocalizer.url(audio.imageUrl!), 56),
+                                  cacheManager: AppImageCache.manager,
                                   width: 56,
                                   height: 56,
                                   fit: BoxFit.cover,

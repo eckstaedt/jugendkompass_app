@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/services/app_image_cache.dart';
 import 'package:jugendkompass_app/data/services/image_localizer.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'dart:ui';
@@ -138,7 +139,8 @@ class MiniPlayerBar extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(10),
                             child: audio.imageUrl != null
                                 ? CachedNetworkImage(
-                                    imageUrl: ImageLocalizer.url(audio.imageUrl!),
+                                    imageUrl: AppImageCache.sized(ImageLocalizer.url(audio.imageUrl!), 46),
+                                    cacheManager: AppImageCache.manager,
                                     width: 46,
                                     height: 46,
                                     fit: BoxFit.cover,

@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/services/app_image_cache.dart';
 import 'package:jugendkompass_app/data/services/image_localizer.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/page_header.dart';
 import 'package:flutter/material.dart';
@@ -99,8 +100,10 @@ class PodcastScreen extends ConsumerWidget {
               final query = SearchQuery.parse(searchQuery);
               final scores = <String, double>{};
               if (!query.isEmpty) {
+                // Article texts load in the background on the first search.
+                final bodies = ref.watch(audioBodiesProvider).valueOrNull;
                 filteredList = filteredList.where((audio) {
-                  final match = SearchMatcher.match(query, _searchTextFor(audio));
+                  final match = SearchMatcher.match(query, _searchTextFor(audio, bodies?[audio.id]));
                   if (match == null) return false;
                   scores[audio.id] = match.score;
                   return true;
@@ -482,7 +485,8 @@ class _PodcastListItem extends ConsumerWidget {
                       children: [
                         if (audio.imageUrl != null)
                           CachedNetworkImage(
-                            imageUrl: ImageLocalizer.url(audio.imageUrl!),
+                            imageUrl: AppImageCache.sized(ImageLocalizer.url(audio.imageUrl!), 60),
+                            cacheManager: AppImageCache.manager,
                             width: 60,
                             height: 60,
                             fit: BoxFit.cover,
@@ -701,16 +705,17 @@ class _PodcastListItem extends ConsumerWidget {
 /// Normalised search text per audio (computed once, not per keystroke).
 final Map<String, SearchText> _searchTextCache = {};
 
-SearchText _searchTextFor(AudioModel audio) {
+SearchText _searchTextFor(AudioModel audio, String? loadedBody) {
   final title = audio.title ?? audio.post?.title ?? '';
-  final key = '${audio.id}|${title.hashCode}';
+  final body = loadedBody ?? audio.description ?? audio.post?.body ?? '';
+  final key = '${audio.id}|${title.hashCode}|${body.length}';
   return _searchTextCache.putIfAbsent(key, () {
     final post = audio.post;
     final categories = post?.categoryNames ??
         (post?.categoryName != null ? [post!.categoryName!] : const <String>[]);
     return SearchText(
       title: HtmlUtils.stripHtml(title),
-      body: HtmlUtils.stripHtml(audio.description ?? post?.body ?? ''),
+      body: HtmlUtils.stripHtml(body),
       extra: categories.join(' '),
     );
   });

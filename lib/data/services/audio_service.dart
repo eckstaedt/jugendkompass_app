@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/services/app_image_cache.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jugendkompass_app/data/services/image_localizer.dart';
 import 'package:just_audio/just_audio.dart';
@@ -155,7 +156,7 @@ class AudioService {
       artist: audio.artist ?? 'Jugendkompass',
       // Cover of the audio, else of its article (English cover on English).
       artUri: (audio.imageUrl ?? audio.post?.imageUrl) != null
-          ? Uri.tryParse(ImageLocalizer.url((audio.imageUrl ?? audio.post?.imageUrl)!))
+          ? Uri.tryParse(AppImageCache.sized(ImageLocalizer.url((audio.imageUrl ?? audio.post?.imageUrl)!), 240))
           : null,
       duration: audio.duration,
     );

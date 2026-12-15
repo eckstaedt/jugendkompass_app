@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/services/app_image_cache.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,7 +82,8 @@ class _Card extends ConsumerWidget {
                       width: side,
                       child: audio.imageUrl != null
                           ? CachedNetworkImage(
-                              imageUrl: ImageLocalizer.url(audio.imageUrl!),
+                              imageUrl: AppImageCache.sized(ImageLocalizer.url(audio.imageUrl!), side),
+                              cacheManager: AppImageCache.manager,
                               fit: BoxFit.cover,
                               errorWidget: (_, _, _) => _placeholder(theme),
                               placeholder: (_, _) => _placeholder(theme),
