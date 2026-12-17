@@ -27,6 +27,7 @@ import 'package:jugendkompass_app/core/services/bible_plan_reminder_service.dart
 import 'package:jugendkompass_app/core/services/deep_link_service.dart';
 import 'package:jugendkompass_app/core/services/url_parser_service.dart';
 import 'package:jugendkompass_app/presentation/widgets/announcement/announcement_overlay.dart';
+import 'package:jugendkompass_app/presentation/widgets/force_update_gate.dart';
 
 class App extends ConsumerStatefulWidget {
   const App({super.key});
@@ -201,11 +202,14 @@ class _AppState extends ConsumerState<App> {
       builder: (context, child) {
         return Directionality(
           textDirection: language.isRtl ? TextDirection.rtl : TextDirection.ltr,
-          child: AnnouncementOverlay(
-            child: _MiniPlayerScaffold(
-              routeObserver: _routeObserver,
-              navigatorKey: _navigatorKey,
-              child: child ?? const SizedBox.shrink(),
+          // Blocks the whole app while a newer store version exists.
+          child: ForceUpdateGate(
+            child: AnnouncementOverlay(
+              child: _MiniPlayerScaffold(
+                routeObserver: _routeObserver,
+                navigatorKey: _navigatorKey,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );
