@@ -106,5 +106,8 @@
 		</array>
 		<key>UIStatusBarHidden</key>
 		<false/>
-	</dict>
+		<!-- Nur Standard-HTTPS (ausgenommen): keine Exportkonformitäts-Frage bei jedem Build -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
 </plist>
