@@ -42,15 +42,20 @@ class FullPlayerRouteObserver extends NavigatorObserver {
   /// Keeps track of how many hide-nav routes are in the stack.
   int _hideNavDepth = 0;
 
-  void _pushHideNav(String? routeName) {
-    if (_kHideNavRoutes.contains(routeName)) {
+  /// Hides the navbar: named full-screen routes and every bottom sheet
+  /// (otherwise the navbar, drawn above the Navigator, covers the sheet).
+  static bool _hides(Route<dynamic>? route) =>
+      route != null && (_kHideNavRoutes.contains(route.settings.name) || route is ModalBottomSheetRoute);
+
+  void _pushHideNav(Route<dynamic>? route) {
+    if (_hides(route)) {
       _hideNavDepth++;
     }
     hideNavActive.value = _hideNavDepth > 0;
   }
 
-  void _popHideNav(String? routeName) {
-    if (_kHideNavRoutes.contains(routeName)) {
+  void _popHideNav(Route<dynamic>? route) {
+    if (_hides(route)) {
       _hideNavDepth = (_hideNavDepth - 1).clamp(0, 999);
     }
     hideNavActive.value = _hideNavDepth > 0;
@@ -62,7 +67,7 @@ class FullPlayerRouteObserver extends NavigatorObserver {
     if (route.settings.name == kFullPlayerRouteName) {
       fullPlayerActive.value = true;
     }
-    _pushHideNav(route.settings.name);
+    _pushHideNav(route);
     // Notify so app.dart can reset the bottom offset.
     if (previousRoute != null) onRoutePushed?.call();
   }
@@ -73,7 +78,7 @@ class FullPlayerRouteObserver extends NavigatorObserver {
     if (route.settings.name == kFullPlayerRouteName) {
       fullPlayerActive.value = false;
     }
-    _popHideNav(route.settings.name);
+    _popHideNav(route);
     onRoutePopped?.call();
   }
 
@@ -83,7 +88,7 @@ class FullPlayerRouteObserver extends NavigatorObserver {
     if (route.settings.name == kFullPlayerRouteName) {
       fullPlayerActive.value = false;
     }
-    _popHideNav(route.settings.name);
+    _popHideNav(route);
     onRoutePopped?.call();
   }
 
@@ -96,8 +101,8 @@ class FullPlayerRouteObserver extends NavigatorObserver {
     if (newRoute?.settings.name == kFullPlayerRouteName) {
       fullPlayerActive.value = true;
     }
-    _popHideNav(oldRoute?.settings.name);
-    _pushHideNav(newRoute?.settings.name);
+    _popHideNav(oldRoute);
+    _pushHideNav(newRoute);
   }
 }
 

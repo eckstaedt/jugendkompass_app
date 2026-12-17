@@ -234,6 +234,8 @@ platform :ios do
       skip_screenshots: true,
       skip_app_version_update: false,
       submit_for_review: true,
+      # Wartet noch eine ältere Version auf Prüfung: zurückziehen und diese einreichen
+      reject_if_possible: true,
       automatic_release: ENV["IOS_AUTO_RELEASE"] == "true",
       force: true,
       run_precheck_before_submit: false,
