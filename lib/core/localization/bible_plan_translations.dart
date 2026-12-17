@@ -240,6 +240,49 @@ const Map<String, Map<String, String>> _t = {
     'pl': 'Tekst: {name}', 'tr': 'Metin: {name}', 'he': 'טקסט: {name}',
   },
 
+  'bp_filter_all': {
+    'de': 'Alle', 'en': 'All', 'ru': 'Все', 'es': 'Todos', 'pl': 'Wszystkie', 'tr': 'Tümü', 'he': 'הכול',
+  },
+  'bp_per_day': {
+    'de': '{n} Kapitel pro Tag', 'en': '{n} chapters a day', 'ru': '{n} глав в день', 'es': '{n} capítulos al día', 'pl': '{n} rozdziały dziennie', 'tr': 'Günde {n} bölüm', 'he': '{n} פרקים ביום',
+  },
+  'bp_per_day_one': {
+    'de': '1 Kapitel pro Tag', 'en': '1 chapter a day', 'ru': '1 глава в день', 'es': '1 capítulo al día', 'pl': '1 rozdział dziennie', 'tr': 'Günde 1 bölüm', 'he': 'פרק אחד ביום',
+  },
+  'bp_featured': {
+    'de': 'Empfohlen', 'en': 'Recommended', 'ru': 'Рекомендуем', 'es': 'Recomendado', 'pl': 'Polecane', 'tr': 'Önerilen', 'he': 'מומלץ',
+  },
+  'bp_featured_advent': {
+    'de': 'Jetzt im Advent', 'en': 'Now in Advent', 'ru': 'Сейчас, в Адвент', 'es': 'Ahora en Adviento', 'pl': 'Teraz w Adwencie', 'tr': 'Şimdi Advent’te', 'he': 'עכשיו באדוונט',
+  },
+  'bp_settings': {
+    'de': 'Einstellungen', 'en': 'Settings', 'ru': 'Настройки', 'es': 'Ajustes', 'pl': 'Ustawienia', 'tr': 'Ayarlar', 'he': 'הגדרות',
+  },
+  'bp_translation_title': {
+    'de': 'Bibelübersetzung', 'en': 'Bible translation', 'ru': 'Перевод Библии', 'es': 'Traducción de la Biblia', 'pl': 'Przekład Biblii', 'tr': 'Kutsal Kitap çevirisi', 'he': 'תרגום המקרא',
+  },
+  'bp_show_all': {
+    'de': 'Alle anzeigen ({n})', 'en': 'Show all ({n})', 'ru': 'Показать все ({n})', 'es': 'Ver todos ({n})', 'pl': 'Pokaż wszystkie ({n})', 'tr': 'Tümünü göster ({n})', 'he': 'הצג הכול ({n})',
+  },
+  'bp_first_days': {
+    'de': 'So startet der Plan', 'en': 'How the plan starts', 'ru': 'Начало плана', 'es': 'Así empieza el plan', 'pl': 'Tak zaczyna się plan', 'tr': 'Plan böyle başlıyor', 'he': 'כך התוכנית מתחילה',
+  },
+  'bp_stat_days': {
+    'de': 'Tage', 'en': 'days', 'ru': 'дней', 'es': 'días', 'pl': 'dni', 'tr': 'gün', 'he': 'ימים',
+  },
+  'bp_stat_chapters': {
+    'de': 'Kapitel', 'en': 'chapters', 'ru': 'глав', 'es': 'capítulos', 'pl': 'rozdziałów', 'tr': 'bölüm', 'he': 'פרקים',
+  },
+  'bp_stat_per_day': {
+    'de': 'pro Tag', 'en': 'a day', 'ru': 'в день', 'es': 'al día', 'pl': 'dziennie', 'tr': 'günde', 'he': 'ביום',
+  },
+  'bp_reading': {
+    'de': 'Lesung', 'en': 'Reading', 'ru': 'Чтение', 'es': 'Lectura', 'pl': 'Czytanie', 'tr': 'Okuma', 'he': 'קריאה',
+  },
+  'bp_percent_read': {
+    'de': '{p} % gelesen', 'en': '{p}% read', 'ru': '{p} % прочитано', 'es': '{p} % leído', 'pl': '{p}% przeczytane', 'tr': '%{p} okundu', 'he': '{p}% נקרא',
+  },
+
   // ── Plans ──
   'bp_bible_year_title': {
     'de': 'Die Bibel in einem Jahr', 'en': 'The Bible in a year', 'ru': 'Библия за год',

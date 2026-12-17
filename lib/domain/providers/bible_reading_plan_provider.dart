@@ -101,3 +101,7 @@ final bibleFavoriteVersesProvider = Provider<List<CollectionItem>>((ref) {
       .toList()
     ..sort((a, b) => b.savedAt.compareTo(a.savedAt));
 });
+
+/// Bumped when the reader picks another Bible translation (widgets that show
+/// Bible text watch it together with the language).
+final bibleTranslationRevisionProvider = StateProvider<int>((ref) => 0);

@@ -123,11 +123,7 @@ class DeepLinkService {
   /// 06:30 reminder push notification). The screen itself shows the current
   /// day by default.
   void _navigateToBibleReadingPlan(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => const BibleReadingPlanScreen(),
-      ),
-    );
+    openBibleReadingPlan(context);
   }
 
   /// Navigate to a post detail screen.

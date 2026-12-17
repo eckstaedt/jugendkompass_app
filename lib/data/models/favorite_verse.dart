@@ -20,7 +20,7 @@ class FavoriteVerse {
           'book': book,
           'chapter': chapter,
           'verse': verse,
-          'translation': BibleTextService.current.label,
+          'translation': BibleTextService.current.name,
         },
       );
 

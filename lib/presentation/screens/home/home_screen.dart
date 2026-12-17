@@ -447,10 +447,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             right: DesignTokens.paddingHorizontal,
             bottom: _fabBottomOffset(),
             child: _BibleReadingPlanButton(
-              onTap: () => Navigator.push(
-                context,
-                FadePageRoute(builder: (context) => const BibleReadingPlanScreen()),
-              ),
+              onTap: () => openBibleReadingPlan(context),
             ),
           ),
         ],

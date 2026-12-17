@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,13 +16,32 @@ import 'package:jugendkompass_app/data/services/bible_key_verses.dart';
 import 'package:jugendkompass_app/data/services/bible_plan_catalog.dart';
 import 'package:jugendkompass_app/data/services/bible_reading_plan_service.dart';
 import 'package:jugendkompass_app/data/services/bible_text_service.dart';
-import 'package:jugendkompass_app/domain/providers/audio_player_provider.dart';
 import 'package:jugendkompass_app/domain/providers/bible_reading_plan_provider.dart';
 import 'package:jugendkompass_app/domain/providers/collection_provider.dart';
 import 'package:jugendkompass_app/domain/providers/language_provider.dart';
+import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart';
 import 'package:jugendkompass_app/presentation/screens/reading_plan/bible_chapter_reader.dart';
 import 'package:jugendkompass_app/presentation/screens/reading_plan/bible_plan_picker.dart';
 import 'package:jugendkompass_app/presentation/screens/reading_plan/day_done_celebration.dart';
+
+/// Opens the reading plan full screen (bottom navbar hidden, so nothing is
+/// covered).
+Future<void> openBibleReadingPlan(BuildContext context) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: kBiblePlanRouteName),
+        builder: (_) => const BibleReadingPlanScreen(),
+      ),
+    );
+
+Color _mutedOf(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+    ? DesignTokens.darkTextSecondary
+    : DesignTokens.textSecondary;
+
+Color _cardOf(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+    ? DesignTokens.darkCardBackground
+    : DesignTokens.cardBackground;
+
+const _accent = DesignTokens.primaryRed;
 
 /// Bible reading plans: picker (no plan yet) or the active plan with today's
 /// reading, key verse, ticking off and favourite verses.
@@ -49,20 +69,9 @@ class _BibleReadingPlanScreenState extends ConsumerState<BibleReadingPlanScreen>
             ? null
             : [
                 IconButton(
-                  tooltip: bpText('bp_reminder'),
-                  icon: Icon(
-                    BiblePlanReminderService.instance.enabled
-                        ? Icons.notifications_active_outlined
-                        : Icons.notifications_off_outlined,
-                  ),
-                  onPressed: () => _reminderSettings(context),
-                ),
-                PopupMenuButton<String>(
-                  onSelected: (v) => _menu(context, v, plan),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(value: 'switch', child: Text(bpText('bp_switch'))),
-                    PopupMenuItem(value: 'restart', child: Text(bpText('bp_restart'))),
-                  ],
+                  tooltip: bpText('bp_settings'),
+                  icon: const Icon(Icons.tune_rounded),
+                  onPressed: () => _settings(context, plan),
                 ),
               ],
       ),
@@ -77,46 +86,34 @@ class _BibleReadingPlanScreenState extends ConsumerState<BibleReadingPlanScreen>
     );
   }
 
-  Future<void> _menu(BuildContext context, String action, BiblePlan plan) async {
+  Future<void> _settings(BuildContext context, BiblePlan plan) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (_) => const _SettingsSheet(),
+    );
+    if (!mounted) return;
+    setState(() {});
     if (action == 'switch') {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
+      await Navigator.of(this.context).push(MaterialPageRoute<void>(
+        settings: const RouteSettings(name: kBiblePlanRouteName),
         builder: (context) => Scaffold(
           appBar: AppBar(title: Text(bpText('bp_switch')), centerTitle: true),
           body: BiblePlanPicker(onPicked: () => Navigator.of(context).pop()),
         ),
       ));
-      setState(() => _viewedDay = null);
-      return;
-    }
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(bpText('bp_restart')),
-        content: Text(bpText('bp_restart_confirm')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(bpText('bp_cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(bpText('bp_restart'))),
-        ],
-      ),
-    );
-    if (ok == true) {
+      if (mounted) setState(() => _viewedDay = null);
+    } else if (action == 'restart') {
+      if (!await confirmBiblePlanRestart(this.context)) return;
       await ref.read(biblePlanProvider.notifier).activate(plan.id, restart: true);
-      setState(() => _viewedDay = null);
+      if (mounted) setState(() => _viewedDay = null);
     }
-  }
-
-  Future<void> _reminderSettings(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (_) => const _ReminderSheet(),
-    );
-    if (mounted) setState(() {});
   }
 }
 
-class _PlanView extends ConsumerWidget {
+class _PlanView extends ConsumerStatefulWidget {
   final BiblePlanState state;
   final int viewedDay;
   final ValueChanged<int> onDay;
@@ -124,16 +121,45 @@ class _PlanView extends ConsumerWidget {
   const _PlanView({super.key, required this.state, required this.viewedDay, required this.onDay});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PlanView> createState() => _PlanViewState();
+}
+
+class _PlanViewState extends ConsumerState<_PlanView> {
+  @override
+  void initState() {
+    super.initState();
+    _prefetch();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PlanView old) {
+    super.didUpdateWidget(old);
+    if (old.viewedDay != widget.viewedDay) _prefetch();
+  }
+
+  /// Loads the day's chapters (and the key verse's chapter) in the background,
+  /// so key verse and reader open without waiting.
+  void _prefetch() {
+    final plan = widget.state.plan!;
+    final day = plan.days[widget.viewedDay - 1];
+    final k = BibleKeyVerses.forReading(day.chapters);
+    BibleTextService.instance.prefetch([
+      if (k != null) (k.book, k.chapter),
+      for (final c in day.chapters) (c.book, c.chapter),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    final viewedDay = widget.viewedDay;
     final plan = state.plan!;
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final muted = isDark ? DesignTokens.darkTextSecondary : DesignTokens.textSecondary;
+    final muted = _mutedOf(context);
     final day = plan.days[viewedDay - 1];
     final today = state.todayDay;
     final done = state.isDayDone(viewedDay);
     final date = BibleReadingPlanService.instance.dateOf(plan, viewedDay);
-    final hasAudio = ref.watch(currentAudioProvider) != null;
 
     Future<void> afterTick(BiblePlanTick tick) async {
       if (!context.mounted || tick == BiblePlanTick.none) return;
@@ -147,194 +173,334 @@ class _PlanView extends ConsumerWidget {
     }
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        DesignTokens.paddingHorizontal,
-        4,
-        DesignTokens.paddingHorizontal,
-        (hasAudio ? DesignTokens.overlayPaddingWithMiniPlayer : DesignTokens.overlayPaddingBase) - 40,
-      ),
+      padding: EdgeInsets.fromLTRB(0, 4, 0, MediaQuery.paddingOf(context).bottom + 32),
       children: [
-        // ── Progress ──
-        _Progress(plan: plan, completed: state.completedDays),
-        const SizedBox(height: 18),
+        // ── Progress + date ──
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: DesignTokens.paddingHorizontal),
+          child: _Header(
+            plan: plan,
+            completed: state.completedDays,
+            viewedDay: viewedDay,
+            date: date,
+            isToday: viewedDay == today,
+            onToday: () => widget.onDay(today),
+          ),
+        ),
+        const SizedBox(height: 14),
 
-        // ── Day navigator ──
-        Row(
-          children: [
-            IconButton(
-              onPressed: viewedDay > 1 ? () => onDay(viewedDay - 1) : null,
-              icon: const Icon(Icons.chevron_left_rounded, size: 32),
-            ),
-            Expanded(
-              child: GestureDetector(
-                onHorizontalDragEnd: (d) {
-                  final v = d.primaryVelocity ?? 0;
-                  if (v < -200 && viewedDay < plan.totalDays) onDay(viewedDay + 1);
-                  if (v > 200 && viewedDay > 1) onDay(viewedDay - 1);
-                },
-                child: Column(
-                  children: [
-                    Text(
-                      bpText('bp_day_of', {'day': viewedDay, 'total': plan.totalDays}),
-                      textAlign: TextAlign.center,
-                      style: AppFonts.uiStyle(
-                        textStyle: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+        // ── Days ──
+        _DayStrip(
+          state: state,
+          selected: viewedDay,
+          onDay: (d) {
+            HapticFeedback.selectionClick();
+            widget.onDay(d);
+          },
+        ),
+        const SizedBox(height: 20),
+
+        // ── Reading ──
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: DesignTokens.paddingHorizontal),
+          child: GestureDetector(
+            onHorizontalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (v < -250 && viewedDay < plan.totalDays) widget.onDay(viewedDay + 1);
+              if (v > 250 && viewedDay > 1) widget.onDay(viewedDay - 1);
+            },
+            child: Material(
+              color: _cardOf(context),
+              borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
+                    child: Text(
+                      bpText('bp_reading').toUpperCase(),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: muted,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(_formatDate(date), style: theme.textTheme.bodySmall?.copyWith(color: muted)),
-                    const SizedBox(height: 2),
-                    if (viewedDay == today)
-                      Text(
-                        bpText('bp_today'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: plan.color,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      )
-                    else
-                      GestureDetector(
-                        onTap: () => onDay(today),
-                        child: Text(
-                          bpText('bp_jump_today'),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: plan.color,
-                            fontWeight: FontWeight.w700,
-                            decoration: TextDecoration.underline,
-                            decorationColor: plan.color,
-                          ),
-                        ),
+                  ),
+                  for (var i = 0; i < day.chapters.length; i++) ...[
+                    if (i > 0) Divider(height: 1, indent: 62, color: muted.withValues(alpha: 0.15)),
+                    _ChapterTile(
+                      label: day.chapters[i].label,
+                      checked: state.isChecked(viewedDay, i),
+                      onToggle: () async {
+                        HapticFeedback.selectionClick();
+                        afterTick(await ref.read(biblePlanProvider.notifier).toggle(viewedDay, i));
+                      },
+                      onRead: () => showBibleChapterReader(
+                        context,
+                        book: day.chapters[i].book,
+                        chapter: day.chapters[i].chapter,
                       ),
+                    ),
                   ],
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      transitionBuilder: (child, a) => SizeTransition(
+                        sizeFactor: a,
+                        child: FadeTransition(opacity: a, child: child),
+                      ),
+                      child: done
+                          ? _DoneBanner(key: const ValueKey('done'), day: viewedDay)
+                          : SizedBox(
+                              key: const ValueKey('all'),
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: () async {
+                                  HapticFeedback.selectionClick();
+                                  afterTick(await ref.read(biblePlanProvider.notifier).setDay(viewedDay, true));
+                                },
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: _accent,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(DesignTokens.radiusButtons),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.done_all_rounded),
+                                label: Text(
+                                  bpText('bp_mark_all'),
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            IconButton(
-              onPressed: viewedDay < plan.totalDays ? () => onDay(viewedDay + 1) : null,
-              icon: const Icon(Icons.chevron_right_rounded, size: 32),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: 14),
 
         // ── Key verse ──
-        _KeyVerseCard(key: ValueKey('${plan.id}-$viewedDay'), chapters: day.chapters, color: plan.color),
-        const SizedBox(height: 14),
-
-        // ── Chapters ──
-        for (var i = 0; i < day.chapters.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _ChapterTile(
-              label: day.chapters[i].label,
-              checked: state.isChecked(viewedDay, i),
-              color: plan.color,
-              onToggle: () async {
-                HapticFeedback.selectionClick();
-                afterTick(await ref.read(biblePlanProvider.notifier).toggle(viewedDay, i));
-              },
-              onRead: () => showBibleChapterReader(
-                context,
-                book: day.chapters[i].book,
-                chapter: day.chapters[i].chapter,
-              ),
-            ),
-          ),
-
-        // ── Done / mark all ──
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          transitionBuilder: (child, a) => SizeTransition(
-            sizeFactor: a,
-            child: FadeTransition(opacity: a, child: child),
-          ),
-          child: done
-              ? _DoneBanner(key: const ValueKey('done'), day: viewedDay)
-              : day.chapters.length > 1
-                  ? Container(
-                      key: const ValueKey('all'),
-                      width: double.infinity,
-                      padding: const EdgeInsets.only(top: 4),
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          HapticFeedback.selectionClick();
-                          afterTick(await ref.read(biblePlanProvider.notifier).setDay(viewedDay, true));
-                        },
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: plan.color,
-                          side: BorderSide(color: plan.color.withValues(alpha: 0.5)),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(DesignTokens.radiusButtons),
-                          ),
-                        ),
-                        icon: const Icon(Icons.done_all_rounded),
-                        label: Text(bpText('bp_mark_all')),
-                      ),
-                    )
-                  : const SizedBox(key: ValueKey('none'), width: double.infinity),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: DesignTokens.paddingHorizontal),
+          child: _KeyVerseCard(key: ValueKey('${plan.id}-$viewedDay'), chapters: day.chapters),
         ),
 
         // ── Favourite verses ──
         const SizedBox(height: 28),
-        const _Favorites(),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: DesignTokens.paddingHorizontal),
+          child: _Favorites(),
+        ),
       ],
     );
   }
-
-  static String _formatDate(DateTime d) {
-    final code = AppTranslations.currentLanguage.locale.languageCode;
-    for (final locale in [code, 'de_DE']) {
-      try {
-        return DateFormat('EEEE, d. MMMM yyyy', locale).format(d);
-      } catch (_) {}
-    }
-    return '${d.day}.${d.month}.${d.year}';
-  }
 }
 
-class _Progress extends StatelessWidget {
+String _formatDate(DateTime d) {
+  final code = AppTranslations.currentLanguage.locale.languageCode;
+  for (final locale in [code, 'de_DE']) {
+    try {
+      return DateFormat('EEEE, d. MMMM', locale).format(d);
+    } catch (_) {}
+  }
+  return '${d.day}.${d.month}.';
+}
+
+class _Header extends StatelessWidget {
   final BiblePlan plan;
   final int completed;
-  const _Progress({required this.plan, required this.completed});
+  final int viewedDay;
+  final DateTime date;
+  final bool isToday;
+  final VoidCallback onToday;
+
+  const _Header({
+    required this.plan,
+    required this.completed,
+    required this.viewedDay,
+    required this.date,
+    required this.isToday,
+    required this.onToday,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final muted = _mutedOf(context);
+    final progress = completed / plan.totalDays;
+    return Row(
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+        SizedBox(
+          width: 58,
+          height: 58,
           child: TweenAnimationBuilder<double>(
-            tween: Tween(end: completed / plan.totalDays),
-            duration: const Duration(milliseconds: 500),
+            tween: Tween(end: progress),
+            duration: const Duration(milliseconds: 600),
             curve: Curves.easeOutCubic,
-            builder: (context, v, _) => LinearProgressIndicator(
-              value: v,
-              minHeight: 8,
-              backgroundColor: plan.color.withValues(alpha: isDark ? 0.18 : 0.12),
-              valueColor: AlwaysStoppedAnimation(plan.color),
+            builder: (context, v, _) => Stack(
+              fit: StackFit.expand,
+              children: [
+                CircularProgressIndicator(
+                  value: v == 0 ? 0.001 : v,
+                  strokeWidth: 5,
+                  strokeCap: StrokeCap.round,
+                  backgroundColor: _accent.withValues(alpha: 0.12),
+                  valueColor: const AlwaysStoppedAnimation(_accent),
+                ),
+                Center(
+                  child: Text(
+                    '${(v * 100).round()}%',
+                    style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          bpText('bp_progress', {'done': completed, 'total': plan.totalDays}),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: isDark ? DesignTokens.darkTextSecondary : DesignTokens.textSecondary,
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                bpText('bp_day_of', {'day': viewedDay, 'total': plan.totalDays}),
+                style: AppFonts.uiStyle(
+                  textStyle: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${_formatDate(date)} · ${bpText('bp_progress', {'done': completed, 'total': plan.totalDays})}',
+                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              ),
+            ],
           ),
         ),
+        if (!isToday)
+          TextButton(
+            onPressed: onToday,
+            style: TextButton.styleFrom(foregroundColor: _accent),
+            child: Text(bpText('bp_today'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
       ],
+    );
+  }
+}
+
+/// Horizontal list of days: number, weekday, tick when done, ring = today.
+class _DayStrip extends StatefulWidget {
+  final BiblePlanState state;
+  final int selected;
+  final ValueChanged<int> onDay;
+  const _DayStrip({required this.state, required this.selected, required this.onDay});
+
+  @override
+  State<_DayStrip> createState() => _DayStripState();
+}
+
+class _DayStripState extends State<_DayStrip> {
+  static const _w = 52.0;
+  static const _gap = 8.0;
+  late final _scroll = ScrollController(initialScrollOffset: _offsetFor(widget.selected));
+
+  double _offsetFor(int day) => ((day - 3) * (_w + _gap)).clamp(0, double.infinity).toDouble();
+
+  @override
+  void didUpdateWidget(covariant _DayStrip old) {
+    super.didUpdateWidget(old);
+    if (old.selected != widget.selected && _scroll.hasClients) {
+      _scroll.animateTo(
+        _offsetFor(widget.selected).clamp(0, _scroll.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = _mutedOf(context);
+    final plan = widget.state.plan!;
+    final code = AppTranslations.currentLanguage.locale.languageCode;
+    String weekday(DateTime d) {
+      try {
+        return DateFormat.E(code).format(d);
+      } catch (_) {
+        return DateFormat.E('de').format(d);
+      }
+    }
+
+    return SizedBox(
+      height: 72,
+      child: ListView.separated(
+        controller: _scroll,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: DesignTokens.paddingHorizontal),
+        itemCount: plan.totalDays,
+        separatorBuilder: (_, _) => const SizedBox(width: _gap),
+        itemBuilder: (context, i) {
+          final d = i + 1;
+          final selected = d == widget.selected;
+          final done = widget.state.isDayDone(d);
+          final isToday = d == widget.state.todayDay;
+          final date = BibleReadingPlanService.instance.dateOf(plan, d);
+          final fg = selected ? Colors.white : null;
+          return GestureDetector(
+            onTap: () => widget.onDay(d),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: _w,
+              decoration: BoxDecoration(
+                color: selected ? _accent : _cardOf(context),
+                borderRadius: BorderRadius.circular(16),
+                border: isToday && !selected ? Border.all(color: _accent, width: 1.5) : null,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    weekday(date),
+                    style: theme.textTheme.labelSmall?.copyWith(color: selected ? Colors.white70 : muted),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$d',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: fg),
+                  ),
+                  const SizedBox(height: 2),
+                  Icon(
+                    done ? Icons.check_circle_rounded : Icons.circle_outlined,
+                    size: 13,
+                    color: done
+                        ? (selected ? Colors.white : DesignTokens.successColor)
+                        : (selected ? Colors.white54 : muted.withValues(alpha: 0.5)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
 class _KeyVerseCard extends ConsumerStatefulWidget {
   final List<BibleReadingChapter> chapters;
-  final Color color;
-  const _KeyVerseCard({super.key, required this.chapters, required this.color});
+  const _KeyVerseCard({super.key, required this.chapters});
 
   @override
   ConsumerState<_KeyVerseCard> createState() => _KeyVerseCardState();
@@ -342,46 +508,53 @@ class _KeyVerseCard extends ConsumerStatefulWidget {
 
 class _KeyVerseCardState extends ConsumerState<_KeyVerseCard> {
   late final BibleKeyVerse? _key = BibleKeyVerses.forReading(widget.chapters);
-  late Future<String?> _text = _load();
+  String? _translation;
+  Future<String?>? _text;
 
-  Future<String?> _load() async {
-    final k = _key;
-    if (k == null) return null;
-    final verses = await BibleTextService.instance.chapter(k.book, k.chapter);
+  static String? _pick(List<BibleVerse> verses, int nr) {
     for (final v in verses) {
-      if (v.number == k.verse) return v.text;
+      if (v.number == nr) return v.text;
     }
     return null;
   }
 
-  @override
-  void didUpdateWidget(covariant _KeyVerseCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Language switch → text in the new translation.
-    _text = _load();
+  /// Loads again only when the translation changed (not on every rebuild).
+  Future<String?>? _ensure() {
+    final k = _key;
+    if (k == null) return null;
+    final tr = BibleTextService.current.id;
+    if (_text != null && tr == _translation) return _text;
+    _translation = tr;
+    final cached = BibleTextService.instance.cached(k.book, k.chapter);
+    return _text = cached != null
+        ? SynchronousFuture(_pick(cached, k.verse))
+        : BibleTextService.instance.chapter(k.book, k.chapter).then((v) => _pick(v, k.verse));
   }
 
   @override
   Widget build(BuildContext context) {
     ref.watch(languageProvider);
+    ref.watch(bibleTranslationRevisionProvider);
     final k = _key;
-    if (k == null) return const SizedBox.shrink();
+    final future = _ensure();
+    if (k == null || future == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final id = FavoriteVerse.id(k.book, k.chapter, k.verse);
     final saved = ref.watch(collectionProvider).any((i) => i.type == CollectionItemType.verse && i.id == id);
 
     return FutureBuilder<String?>(
-      future: _text,
+      future: future,
       builder: (context, snap) {
         final text = snap.data;
+        final failed = snap.connectionState == ConnectionState.done && text == null;
         return Material(
-          color: widget.color.withValues(alpha: 0.1),
+          color: _accent.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
           child: InkWell(
             borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
             onTap: () => showBibleChapterReader(context, book: k.book, chapter: k.chapter, highlightVerse: k.verse),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 6, 14),
+              padding: const EdgeInsets.fromLTRB(18, 14, 6, 16),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -389,40 +562,28 @@ class _KeyVerseCardState extends ConsumerState<_KeyVerseCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Icon(Icons.format_quote_rounded, size: 18, color: widget.color),
-                            const SizedBox(width: 6),
-                            Text(
-                              bpText(k.curated ? 'bp_key_verse' : 'bp_from_reading').toUpperCase(),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: widget.color,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                          ],
+                        Text(
+                          bpText(k.curated ? 'bp_key_verse' : 'bp_from_reading').toUpperCase(),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: _accent,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                          ),
                         ),
                         const SizedBox(height: 8),
                         AnimatedSize(
-                          duration: const Duration(milliseconds: 250),
+                          duration: const Duration(milliseconds: 200),
                           alignment: Alignment.topLeft,
-                          child: text == null
-                              ? (snap.connectionState == ConnectionState.done
-                                  ? Text(bpText('bp_load_error'), style: theme.textTheme.bodySmall)
-                                  : const Padding(
-                                      padding: EdgeInsets.symmetric(vertical: 6),
-                                      child: LinearProgressIndicator(minHeight: 2),
-                                    ))
-                              : Text(
+                          child: text != null
+                              ? Text(
                                   '„$text“',
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    fontStyle: FontStyle.italic,
-                                    height: 1.45,
-                                  ),
-                                ),
+                                  style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
+                                )
+                              : failed
+                                  ? Text(bpText('bp_load_error'), style: theme.textTheme.bodySmall)
+                                  : const _TextPlaceholder(),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Text(
                           FavoriteVerse.reference(k.book, k.chapter, k.verse),
                           style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
@@ -449,7 +610,7 @@ class _KeyVerseCardState extends ConsumerState<_KeyVerseCard> {
                       child: Icon(
                         saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                         key: ValueKey(saved),
-                        color: DesignTokens.primaryRed,
+                        color: _accent,
                       ),
                     ),
                   ),
@@ -463,17 +624,35 @@ class _KeyVerseCardState extends ConsumerState<_KeyVerseCard> {
   }
 }
 
+/// Two grey lines while the verse loads (instead of a spinner).
+class _TextPlaceholder extends StatelessWidget {
+  const _TextPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _mutedOf(context).withValues(alpha: 0.18);
+    Widget line(double f) => FractionallySizedBox(
+          widthFactor: f,
+          alignment: AlignmentDirectional.centerStart,
+          child: Container(
+            height: 12,
+            margin: const EdgeInsets.symmetric(vertical: 5),
+            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+    return Column(children: [line(1), line(0.7)]);
+  }
+}
+
 class _ChapterTile extends StatelessWidget {
   final String label;
   final bool checked;
-  final Color color;
   final VoidCallback onToggle;
   final VoidCallback onRead;
 
   const _ChapterTile({
     required this.label,
     required this.checked,
-    required this.color,
     required this.onToggle,
     required this.onRead,
   });
@@ -482,57 +661,154 @@ class _ChapterTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final muted = isDark ? DesignTokens.darkTextSecondary : DesignTokens.textSecondary;
-    return Material(
-      color: isDark ? DesignTokens.darkCardBackground : DesignTokens.cardBackground,
-      borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
-      child: InkWell(
-        onTap: onToggle,
-        borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-          child: Row(
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOutBack,
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: checked ? DesignTokens.successColor : Colors.transparent,
-                  border: Border.all(
-                    color: checked ? DesignTokens.successColor : (isDark ? DesignTokens.darkIconGrey : DesignTokens.iconGrey),
-                    width: 2,
-                  ),
-                ),
-                child: AnimatedScale(
-                  scale: checked ? 1 : 0,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.elasticOut,
-                  child: const Icon(Icons.check_rounded, size: 19, color: Colors.white),
+    final muted = _mutedOf(context);
+    return InkWell(
+      onTap: onToggle,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 6, 8, 6),
+        child: Row(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutBack,
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: checked ? DesignTokens.successColor : Colors.transparent,
+                border: Border.all(
+                  color: checked ? DesignTokens.successColor : (isDark ? DesignTokens.darkIconGrey : DesignTokens.iconGrey),
+                  width: 2,
                 ),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 200),
-                  style: (theme.textTheme.bodyLarge ?? const TextStyle()).copyWith(
-                    fontWeight: FontWeight.w600,
-                    decoration: checked ? TextDecoration.lineThrough : null,
-                    color: checked ? muted : theme.textTheme.bodyLarge?.color,
-                  ),
-                  child: Text(label),
+              child: AnimatedScale(
+                scale: checked ? 1 : 0,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.elasticOut,
+                child: const Icon(Icons.check_rounded, size: 18, color: Colors.white),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
+                style: (theme.textTheme.bodyLarge ?? const TextStyle()).copyWith(
+                  fontWeight: FontWeight.w600,
+                  decoration: checked ? TextDecoration.lineThrough : null,
+                  color: checked ? muted : theme.textTheme.bodyLarge?.color,
                 ),
+                child: Text(label),
               ),
-              TextButton.icon(
-                onPressed: onRead,
-                style: TextButton.styleFrom(foregroundColor: color),
-                icon: const Icon(Icons.menu_book_rounded, size: 18),
-                label: Text(bpText('bp_read')),
-              ),
-            ],
+            ),
+            TextButton.icon(
+              onPressed: onRead,
+              style: TextButton.styleFrom(foregroundColor: _accent),
+              icon: const Icon(Icons.menu_book_rounded, size: 18),
+              label: Text(bpText('bp_read')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Plan settings: reminder, Bible translation, switch plan, restart.
+/// Pops 'switch' or 'restart' when one of those was chosen.
+class _SettingsSheet extends ConsumerStatefulWidget {
+  const _SettingsSheet();
+
+  @override
+  ConsumerState<_SettingsSheet> createState() => _SettingsSheetState();
+}
+
+class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
+  final _r = BiblePlanReminderService.instance;
+
+  String get _time => '${_r.hour.toString().padLeft(2, '0')}:${_r.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = _mutedOf(context);
+    final current = BibleTextService.current;
+
+    Widget section(String title) => Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
+          child: Text(
+            title.toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(color: muted, fontWeight: FontWeight.w800, letterSpacing: 0.8),
           ),
+        );
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            section(bpText('bp_reminder')),
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              title: Text(bpText('bp_reminder')),
+              subtitle: Text(_r.enabled ? bpText('bp_reminder_at', {'time': _time}) : bpText('bp_reminder_off')),
+              value: _r.enabled,
+              activeThumbColor: _accent,
+              onChanged: (v) async {
+                if (v && !await _r.requestPermission() && context.mounted) {
+                  SnackBarUtils.show(context, bpText('bp_reminder_denied'));
+                }
+                await _r.setEnabled(v);
+                if (mounted) setState(() {});
+              },
+            ),
+            if (_r.enabled)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                leading: const Icon(Icons.schedule_rounded),
+                title: Text(_time),
+                trailing: const Icon(Icons.edit_outlined, size: 18),
+                onTap: () async {
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay(hour: _r.hour, minute: _r.minute),
+                  );
+                  if (picked == null) return;
+                  await _r.setTime(picked.hour, picked.minute);
+                  if (mounted) setState(() {});
+                },
+              ),
+            if (BibleTextService.available.length > 1) ...[
+              section(bpText('bp_translation_title')),
+              for (final t in BibleTextService.available)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                  title: Text(t.name),
+                  trailing: t.id == current.id ? const Icon(Icons.check_rounded, color: _accent) : null,
+                  onTap: () async {
+                    HapticFeedback.selectionClick();
+                    await BibleTextService.select(t.id);
+                    ref.read(bibleTranslationRevisionProvider.notifier).state++;
+                    if (mounted) setState(() {});
+                  },
+                ),
+            ],
+            section(bpText('bp_title')),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: const Icon(Icons.swap_horiz_rounded),
+              title: Text(bpText('bp_switch')),
+              onTap: () => Navigator.pop(context, 'switch'),
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: const Icon(Icons.restart_alt_rounded),
+              title: Text(bpText('bp_restart')),
+              onTap: () => Navigator.pop(context, 'restart'),
+            ),
+          ],
         ),
       ),
     );
@@ -672,62 +948,6 @@ class FavoriteVerseCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ReminderSheet extends StatefulWidget {
-  const _ReminderSheet();
-
-  @override
-  State<_ReminderSheet> createState() => _ReminderSheetState();
-}
-
-class _ReminderSheetState extends State<_ReminderSheet> {
-  final _r = BiblePlanReminderService.instance;
-
-  String get _time =>
-      '${_r.hour.toString().padLeft(2, '0')}:${_r.minute.toString().padLeft(2, '0')}';
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SwitchListTile(
-            secondary: const Icon(Icons.notifications_active_outlined),
-            title: Text(bpText('bp_reminder'), style: theme.textTheme.titleMedium),
-            subtitle: Text(_r.enabled ? bpText('bp_reminder_at', {'time': _time}) : bpText('bp_reminder_off')),
-            value: _r.enabled,
-            activeThumbColor: DesignTokens.primaryRed,
-            onChanged: (v) async {
-              if (v && !await _r.requestPermission() && context.mounted) {
-                SnackBarUtils.show(context, bpText('bp_reminder_denied'));
-              }
-              await _r.setEnabled(v);
-              if (mounted) setState(() {});
-            },
-          ),
-          if (_r.enabled)
-            ListTile(
-              leading: const Icon(Icons.schedule_rounded),
-              title: Text(bpText('bp_reminder_at', {'time': _time})),
-              trailing: const Icon(Icons.edit_outlined, size: 18),
-              onTap: () async {
-                final picked = await showTimePicker(
-                  context: context,
-                  initialTime: TimeOfDay(hour: _r.hour, minute: _r.minute),
-                );
-                if (picked == null) return;
-                await _r.setTime(picked.hour, picked.minute);
-                if (mounted) setState(() {});
-              },
-            ),
-        ],
       ),
     );
   }

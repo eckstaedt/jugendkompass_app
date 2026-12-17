@@ -14,8 +14,12 @@ const kOnboardingRouteName = '/onboarding';
 /// Route name used for [EditionDetailScreen] (inside an Ausgabe).
 const kEditionDetailRouteName = '/edition_detail';
 
+/// Route name used for the Bible reading plan (full screen, own bottom bar).
+const kBiblePlanRouteName = '/bible_plan';
+
 /// Route names where the navbar and mini bar should be hidden.
 const _kHideNavRoutes = {
+  kBiblePlanRouteName,
   kFullPlayerRouteName,
   kVideoPlayerRouteName,
   kOnboardingRouteName,

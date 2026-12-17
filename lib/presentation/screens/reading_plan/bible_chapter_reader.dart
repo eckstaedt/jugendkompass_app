@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -96,7 +97,14 @@ class _ReaderSheetState extends ConsumerState<_ReaderSheet> {
   final Map<int, GlobalKey> _keys = {};
   bool _scrolled = false;
 
-  Future<List<BibleVerse>> _load() => BibleTextService.instance.chapter(widget.book, _chapter);
+  Future<List<BibleVerse>> _load() {
+    final svc = BibleTextService.instance;
+    if (_chapter < BiblePlanCatalog.chaptersOf(widget.book)) {
+      svc.prefetch([(widget.book, _chapter + 1)]);
+    }
+    final cached = svc.cached(widget.book, _chapter);
+    return cached != null ? SynchronousFuture(cached) : svc.chapter(widget.book, _chapter);
+  }
 
   void _go(int chapter) {
     setState(() {
@@ -218,7 +226,7 @@ class _ReaderSheetState extends ConsumerState<_ReaderSheet> {
                       return Padding(
                         padding: const EdgeInsets.only(top: 16),
                         child: Text(
-                          bpText('bp_translation', {'name': BibleTextService.current.label}),
+                          bpText('bp_translation', {'name': BibleTextService.current.name}),
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall?.copyWith(color: muted),
                         ),

@@ -4,6 +4,7 @@ import 'package:jugendkompass_app/core/services/bible_plan_reminder_service.dart
 import 'package:jugendkompass_app/data/services/bible_key_verses.dart';
 import 'package:jugendkompass_app/data/services/bible_plan_catalog.dart';
 import 'package:jugendkompass_app/data/services/bible_reading_plan_service.dart';
+import 'package:jugendkompass_app/data/services/bible_text_service.dart';
 import 'package:jugendkompass_app/data/services/user_preferences_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -129,5 +130,21 @@ void main() {
     );
     expect(late.first.at.day, 19); // 05:00 today already passed
     expect(r.every((x) => BiblePlanReminderService.isPlanId(x.id)), isTrue);
+  });
+
+  test('verse text: footnotes, Strong numbers and markup removed', () {
+    expect(
+      BibleTextService.cleanText('Denn so [sehr]<f>\u2009[27]</f> hat Gott die Welt geliebt , dass'),
+      'Denn so sehr hat Gott die Welt geliebt, dass',
+    );
+    expect(BibleTextService.cleanText('For<S>1063</S> God<S>2316</S> so'), 'For God so');
+    expect(BibleTextService.cleanText('<i>Ein Psalm Davids.</i> Der Herr'), 'Ein Psalm Davids. Der Herr');
+  });
+
+  test('German default translation is Schlachter 2000', () {
+    expect(BibleTextService.options['de']!.first.id, 'S00');
+    for (final list in BibleTextService.options.values) {
+      expect(list.map((t) => t.id).toSet().length, list.length);
+    }
   });
 }
