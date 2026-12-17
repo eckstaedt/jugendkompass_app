@@ -4,6 +4,7 @@ enum CollectionItemType {
   post,
   edition,
   message,
+  verse,
 }
 
 class CollectionItem {

@@ -26,10 +26,10 @@ import 'package:google_fonts/google_fonts.dart';
 ///
 /// Maps content types and IDs to appropriate screen navigation.
 
-/// The Bible reading plan is hidden for now. Code and backend stay; set to
-/// true (and re-activate the cron job send-bible-plan-notifications) to bring
-/// it back.
-const bool kBiblePlanEnabled = false;
+/// The Bible reading plan is shown again (since 2.3.13). Its reminders are
+/// local notifications (BiblePlanReminderService); the old server cron job
+/// send-bible-plan-notifications stays off.
+const bool kBiblePlanEnabled = true;
 
 class DeepLinkService {
   static final DeepLinkService instance = DeepLinkService._internal();
@@ -74,8 +74,6 @@ class DeepLinkService {
     // The Bible reading plan reminder has no associated content_id — it
     // simply opens the plan screen at the current day.
     if (contentType.toLowerCase() == 'bible_plan') {
-      // The Bible reading plan is hidden for now (like the extra languages):
-      // a tap on an old reminder just opens the app.
       if (!kBiblePlanEnabled) return;
       _navigateToBibleReadingPlan(context);
       return;

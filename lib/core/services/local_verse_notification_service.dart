@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:jugendkompass_app/core/services/bible_plan_reminder_service.dart';
 
 /// Service for Android notification permission handling and timezone data.
 ///
@@ -37,16 +38,16 @@ class LocalVerseNotificationService {
   /// (with a fixed verse, e.g. from April, and a "Dein täglicher Bibelvers
   /// wartet auf dich" reminder). iOS/Android keep those across updates, so
   /// users got the verse up to three times a day. The current app schedules
-  /// nothing locally – every pending request is a leftover and is removed.
+  /// only the Bible plan reminders locally – every other request is a leftover.
   Future<void> _clearLegacySchedules() async {
     try {
-      final pending = await _plugin.pendingNotificationRequests();
+      // Bible reading plan reminders are scheduled locally on purpose: keep them.
+      final pending = (await _plugin.pendingNotificationRequests())
+          .where((p) => !BiblePlanReminderService.isPlanId(p.id))
+          .toList();
       if (pending.isEmpty) return;
       for (final p in pending) {
         await _plugin.cancel(p.id);
-      }
-      if ((await _plugin.pendingNotificationRequests()).isNotEmpty) {
-        await _plugin.cancelAll();
       }
       debugPrint('[LocalNotifications] removed ${pending.length} legacy schedules');
     } catch (e) {

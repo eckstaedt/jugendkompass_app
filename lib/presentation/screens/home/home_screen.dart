@@ -6,6 +6,7 @@ import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/domain/providers/audio_player_provider.dart';
+import 'package:jugendkompass_app/domain/providers/bible_reading_plan_provider.dart';
 import 'package:jugendkompass_app/domain/providers/verse_provider.dart';
 import 'package:jugendkompass_app/domain/providers/profile_provider.dart';
 import 'package:jugendkompass_app/domain/providers/impulse_provider.dart';
@@ -23,6 +24,7 @@ import 'package:jugendkompass_app/presentation/screens/search/search_screen.dart
 import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart'
     show kVideoPlayerRouteName;
 import 'package:jugendkompass_app/presentation/navigation/fade_page_route.dart';
+import 'package:jugendkompass_app/presentation/screens/reading_plan/bible_reading_plan_screen.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/skeleton_loading.dart';
 
@@ -439,10 +441,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ),
+
+          // Floating button: Bible reading plans
+          Positioned(
+            right: DesignTokens.paddingHorizontal,
+            bottom: _fabBottomOffset(),
+            child: _BibleReadingPlanButton(
+              onTap: () => Navigator.push(
+                context,
+                FadePageRoute(builder: (context) => const BibleReadingPlanScreen()),
+              ),
+            ),
+          ),
         ],
       ),
       ),
     );
+  }
+
+  /// Just above the floating navbar (higher when the mini player shows).
+  double _fabBottomOffset() {
+    final hasAudio = ref.watch(currentAudioProvider) != null;
+    final navBarTopOffset = ref.watch(miniPlayerBottomOffsetProvider);
+    return navBarTopOffset + 16 + (hasAudio ? 80 : 0);
   }
 
   void _navigateToContent(BuildContext context, RecommendedItem item) {
@@ -489,4 +510,57 @@ String greetingKey(DateTime now) {
   if (h >= 14 && h < 18) return 'greeting_afternoon';
   if (h >= 18 && h < 22) return 'greeting_evening';
   return 'greeting_night';
+}
+
+/// Round red button (bottom right, above the navbar) that opens the Bible
+/// reading plans. Shows a small green check once today's reading is done.
+class _BibleReadingPlanButton extends ConsumerWidget {
+  final VoidCallback onTap;
+
+  const _BibleReadingPlanButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(biblePlanProvider);
+    final doneToday = state.plan != null && state.isDayDone(state.todayDay);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Material(
+          color: DesignTokens.primaryRed,
+          shape: const CircleBorder(),
+          elevation: 4,
+          shadowColor: Colors.black.withValues(alpha: 0.3),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: const SizedBox(
+              width: 56,
+              height: 56,
+              child: Icon(Icons.menu_book_rounded, color: Colors.white, size: 26),
+            ),
+          ),
+        ),
+        Positioned(
+          right: -2,
+          top: -2,
+          child: AnimatedScale(
+            scale: doneToday ? 1 : 0,
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.elasticOut,
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: DesignTokens.successColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: const Icon(Icons.check_rounded, size: 13, color: Colors.white),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

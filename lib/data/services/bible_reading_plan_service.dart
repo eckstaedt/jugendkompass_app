@@ -1,115 +1,136 @@
 import 'dart:convert';
 
+import 'package:jugendkompass_app/data/services/bible_plan_catalog.dart';
 import 'package:jugendkompass_app/data/services/user_preferences_service.dart';
 
-/// Local persistence for the "Bibel in 365 Tagen" reading plan.
+/// Local progress of the Bible reading plans (SharedPreferences, no account).
 ///
-/// Tracks:
-/// - The date the user started the plan (used to compute "today's" day).
-/// - Which reading items (chapter ranges) have been checked off per day.
-///
-/// Purely local (SharedPreferences) — no backend/account required, matching
-/// how the app already stores other progress data (see
-/// [UserPreferencesService.getReadingPlanProgress]).
+/// One plan is active at a time; start date and checked chapters are kept per
+/// plan, so switching back continues where you left off. The former single
+/// "Bibel in 365 Tagen" plan is the plan `bible_year` and keeps its old keys,
+/// so existing progress carries over.
 class BibleReadingPlanService {
   static final BibleReadingPlanService instance = BibleReadingPlanService._internal();
   BibleReadingPlanService._internal();
 
-  static const String _keyStartDate = 'bible_plan_start_date';
-  static const String _keyCheckedReadings = 'bible_plan_checked_readings';
-  static const String _keyHasStarted = 'bible_plan_has_started';
+  UserPreferencesService get _prefs => UserPreferencesService.instance;
 
-  /// Whether the user has already tapped "Bibelleseplan starten" once.
-  /// Until then, the intro screen ("Die ganze Bibel in einem Jahr") is shown
-  /// instead of the chapter overview.
-  bool hasStartedPlan() {
-    return UserPreferencesService.instance.getBool(_keyHasStarted) ?? false;
+  static const _keyActive = 'bible_plan_active_id';
+  // Keys of the former single plan (= bible_year)
+  static const _legacyStart = 'bible_plan_start_date';
+  static const _legacyChecked = 'bible_plan_checked_readings';
+  static const _legacyStarted = 'bible_plan_has_started';
+
+  String _startKey(String planId) =>
+      planId == 'bible_year' ? _legacyStart : 'bible_plan_${planId}_start';
+  String _checkedKey(String planId) =>
+      planId == 'bible_year' ? _legacyChecked : 'bible_plan_${planId}_checked';
+
+  /// Id of the active plan, or null (then the plan picker is shown).
+  String? activePlanId() {
+    final id = _prefs.getString(_keyActive);
+    if (id != null && id.isNotEmpty) return BiblePlanCatalog.byId(id)?.id;
+    if (id == null && (_prefs.getBool(_legacyStarted) ?? false)) return 'bible_year';
+    return null;
   }
 
-  /// Marks the plan as started (today becomes day 1) and persists it.
-  Future<void> startPlan() async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    await UserPreferencesService.instance.setString(_keyStartDate, today.toIso8601String());
-    await UserPreferencesService.instance.setBool(_keyHasStarted, true);
-  }
-
-  /// Returns the date the plan was started, creating (and persisting) it as
-  /// "today" if it doesn't exist yet (defensive fallback — normally set via
-  /// [startPlan]).
-  DateTime getOrCreateStartDate() {
-    final stored = UserPreferencesService.instance.getString(_keyStartDate);
-    if (stored != null) {
-      final parsed = DateTime.tryParse(stored);
-      if (parsed != null) return parsed;
+  /// Makes [planId] the active plan. Starts it today if it never ran
+  /// (or [restart]); otherwise it continues with its saved progress.
+  Future<void> activate(String planId, {bool restart = false}) async {
+    final plan = BiblePlanCatalog.byId(planId);
+    if (plan == null) return;
+    if (restart || startDate(planId) == null) {
+      await _prefs.setString(_startKey(planId), _startFor(plan).toIso8601String());
+      await _prefs.setString(_checkedKey(planId), '{}');
     }
+    await _prefs.setString(_keyActive, planId);
+    if (planId == 'bible_year') await _prefs.setBool(_legacyStarted, true);
+  }
 
+  /// Leaves the active plan (progress stays saved).
+  Future<void> deactivate() async {
+    await _prefs.setString(_keyActive, '');
+    await _prefs.setBool(_legacyStarted, false);
+  }
+
+  static DateTime _today() {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    UserPreferencesService.instance.setString(_keyStartDate, today.toIso8601String());
-    return today;
+    return DateTime(now.year, now.month, now.day);
   }
 
-  /// Computes the current day number (1-365, clamped) based on how many
-  /// days have passed since the plan was started.
-  int getCurrentDayNumber() {
-    final start = getOrCreateStartDate();
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final daysSinceStart = today.difference(start).inDays;
-    final dayNumber = daysSinceStart + 1;
-    if (dayNumber < 1) return 1;
-    if (dayNumber > 365) return 365;
-    return dayNumber;
+  /// Today, or the plan's calendar start (Advent: Dec 1) when today lies
+  /// inside its span, so that day number = date.
+  static DateTime _startFor(BiblePlan plan, {DateTime? today}) {
+    final t = today ?? _today();
+    final fixed = plan.fixedStart;
+    if (fixed == null) return t;
+    final start = DateTime(t.year, fixed.month, fixed.day);
+    final end = start.add(Duration(days: plan.totalDays - 1));
+    return !t.isBefore(start) && !t.isAfter(end) ? start : t;
   }
 
-  /// Returns the calendar date for a given plan day number, based on the
-  /// plan's start date.
-  DateTime getDateForDay(int dayNumber) {
-    final start = getOrCreateStartDate();
-    return start.add(Duration(days: dayNumber - 1));
+  /// Exposed for tests.
+  static DateTime startForTest(BiblePlan plan, DateTime today) => _startFor(plan, today: today);
+
+  DateTime? startDate(String planId) {
+    final raw = _prefs.getString(_startKey(planId));
+    return raw == null ? null : DateTime.tryParse(raw);
   }
 
-  /// Returns which reading-item indices are checked off for each day,
-  /// keyed by day number.
-  Map<int, Set<int>> getCheckedReadings() {
-    final raw = UserPreferencesService.instance.getString(_keyCheckedReadings);
+  /// Day number of today in [plan] (1…totalDays, clamped).
+  int todayDay(BiblePlan plan) {
+    final start = startDate(plan.id) ?? _today();
+    final n = _today().difference(DateTime(start.year, start.month, start.day)).inDays + 1;
+    return n.clamp(1, plan.totalDays);
+  }
+
+  /// Calendar date of [day] in [plan].
+  DateTime dateOf(BiblePlan plan, int day) {
+    final start = startDate(plan.id) ?? _today();
+    return DateTime(start.year, start.month, start.day + day - 1);
+  }
+
+  /// Checked chapter indices per day.
+  Map<int, Set<int>> checked(String planId) {
+    final raw = _prefs.getString(_checkedKey(planId));
     if (raw == null || raw.isEmpty) return {};
-
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       return decoded.map(
-        (key, value) => MapEntry(
-          int.parse(key),
-          (value as List<dynamic>).map((e) => e as int).toSet(),
-        ),
+        (k, v) => MapEntry(int.parse(k), (v as List).map((e) => e as int).toSet()),
       );
     } catch (_) {
       return {};
     }
   }
 
-  Future<void> _saveCheckedReadings(Map<int, Set<int>> data) async {
-    final encoded = jsonEncode(
-      data.map((key, value) => MapEntry(key.toString(), value.toList())),
-    );
-    await UserPreferencesService.instance.setString(_keyCheckedReadings, encoded);
-  }
-
-  /// Toggles whether a specific reading item (by index within that day) is
-  /// checked off. Returns the updated map.
-  Future<Map<int, Set<int>>> toggleReading(int dayNumber, int readingIndex) async {
-    final data = getCheckedReadings();
-    final daySet = Set<int>.from(data[dayNumber] ?? <int>{});
-
-    if (daySet.contains(readingIndex)) {
-      daySet.remove(readingIndex);
-    } else {
-      daySet.add(readingIndex);
-    }
-
-    data[dayNumber] = daySet;
-    await _saveCheckedReadings(data);
+  Future<Map<int, Set<int>>> toggle(String planId, int day, int index) async {
+    final data = checked(planId);
+    final set = {...?data[day]};
+    if (!set.remove(index)) set.add(index);
+    data[day] = set;
+    await _save(planId, data);
     return data;
   }
+
+  /// Checks (or unchecks) all chapters of [day].
+  Future<Map<int, Set<int>>> setDay(String planId, int day, int count, bool done) async {
+    final data = checked(planId);
+    data[day] = done ? {for (var i = 0; i < count; i++) i} : <int>{};
+    await _save(planId, data);
+    return data;
+  }
+
+  Future<void> _save(String planId, Map<int, Set<int>> data) => _prefs.setString(
+        _checkedKey(planId),
+        jsonEncode(data.map((k, v) => MapEntry('$k', v.toList()..sort()))),
+      );
+
+  /// Number of fully read days.
+  static int completedDays(BiblePlan plan, Map<int, Set<int>> checked) => plan.days
+      .where((d) => (checked[d.dayNumber]?.length ?? 0) >= d.chapters.length)
+      .length;
+
+  static bool isDayDone(BiblePlan plan, Map<int, Set<int>> checked, int day) =>
+      (checked[day]?.length ?? 0) >= plan.days[day - 1].chapters.length;
 }

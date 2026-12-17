@@ -66,6 +66,7 @@ final localizedCollectionTitleProvider =
       case CollectionItemType.message:
         return (await ref.watch(messageDetailProvider(id).future))?.displayTitle;
       case CollectionItemType.video:
+      case CollectionItemType.verse:
         return null;
     }
   } catch (_) {

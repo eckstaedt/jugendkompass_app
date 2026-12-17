@@ -23,6 +23,7 @@ import 'package:jugendkompass_app/domain/providers/audio_player_provider.dart';
 import 'package:jugendkompass_app/presentation/screens/podcast/widgets/mini_player_bar.dart';
 import 'package:jugendkompass_app/core/services/fcm_service.dart'
     if (dart.library.html) 'package:jugendkompass_app/stubs/fcm_service_stub.dart';
+import 'package:jugendkompass_app/core/services/bible_plan_reminder_service.dart';
 import 'package:jugendkompass_app/core/services/deep_link_service.dart';
 import 'package:jugendkompass_app/core/services/url_parser_service.dart';
 import 'package:jugendkompass_app/presentation/widgets/announcement/announcement_overlay.dart';
@@ -180,6 +181,10 @@ class _AppState extends ConsumerState<App> {
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final language = ref.watch(languageProvider);
+    // Bible plan reminders carry plan title and reading in the app language.
+    ref.listen(languageProvider, (prev, next) {
+      if (prev != next) unawaited(BiblePlanReminderService.instance.reschedule());
+    });
 
     return MaterialApp(
       title: 'Jugendkompass',

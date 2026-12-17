@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:jugendkompass_app/data/services/audio_service.dart';
 import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -17,6 +18,7 @@ import 'package:jugendkompass_app/core/services/home_widget_service.dart'
 import 'package:jugendkompass_app/core/services/local_verse_notification_service.dart';
 import 'package:jugendkompass_app/core/services/analytics_service.dart';
 import 'package:jugendkompass_app/core/services/android_auto_service.dart';
+import 'package:jugendkompass_app/core/services/bible_plan_reminder_service.dart';
 import 'package:jugendkompass_app/core/services/carplay_service.dart';
 
 // Mobile-only imports
@@ -35,7 +37,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize date formatting for German locale
-  await initializeDateFormatting('de_DE', null);
+  // All locales: the Bible plan shows dates in the app language.
+  await initializeDateFormatting();
 
   // Load environment variables
   await EnvConfig.load();
@@ -94,6 +97,9 @@ Future<void> main() async {
   if (!kIsWeb) {
     await FCMService().initWithoutPermissionRequest();
   }
+
+  // Bible reading plan: reschedule the local daily reminders (next 30 days).
+  unawaited(BiblePlanReminderService.instance.reschedule());
 
   // Track app analytics (install on first launch, app open on every launch)
   await AnalyticsService.instance.trackInstallIfNeeded();

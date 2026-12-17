@@ -49,7 +49,22 @@ class FCMService {
       }
       _pendingInitialMessage = null;
     }
+
+    // App started by tapping a LOCAL notification (Bible plan reminder).
+    if (callback != null && !_checkedLocalLaunch && !kIsWeb) {
+      _checkedLocalLaunch = true;
+      _localNotifications.getNotificationAppLaunchDetails().then((details) {
+        final response = details?.notificationResponse;
+        if (details?.didNotificationLaunchApp == true && response != null) {
+          _handleNotificationTap(response);
+        }
+      }).catchError((Object e) {
+        debugPrint('[FCM] launch details failed: $e');
+      });
+    }
   }
+
+  bool _checkedLocalLaunch = false;
 
   Future<void> Function(Map<String, dynamic> data)? get onNotificationTap => _onNotificationTap;
 

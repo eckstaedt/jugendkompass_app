@@ -4,7 +4,12 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/utils/html_utils.dart';
+import 'package:jugendkompass_app/core/localization/bible_plan_translations.dart';
 import 'package:jugendkompass_app/data/models/collection_item_model.dart';
+import 'package:jugendkompass_app/data/models/favorite_verse.dart';
+import 'package:jugendkompass_app/presentation/screens/reading_plan/bible_chapter_reader.dart';
+import 'package:jugendkompass_app/presentation/screens/reading_plan/bible_reading_plan_screen.dart'
+    show FavoriteVerseCard;
 import 'package:jugendkompass_app/domain/providers/audio_player_provider.dart';
 import 'package:jugendkompass_app/domain/providers/collection_provider.dart';
 import 'package:jugendkompass_app/domain/providers/language_provider.dart';
@@ -128,6 +133,24 @@ class CollectionScreen extends ConsumerWidget {
     ThemeData theme,
     String Function(String) translate,
   ) {
+    if (item.type == CollectionItemType.verse) {
+      return Dismissible(
+        key: Key('${item.id}_${item.type}'),
+        direction: DismissDirection.endToStart,
+        onDismissed: (_) =>
+            ref.read(collectionProvider.notifier).removeFromCollection(item.id, item.type),
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
+            color: Colors.red.withValues(alpha: 0.8),
+          ),
+          child: const Icon(Icons.delete, color: Colors.white),
+        ),
+        child: FavoriteVerseCard(item: item),
+      );
+    }
     final brightness = theme.brightness;
     final typeLabel = _getTypeLabel(item.type, translate);
     // Title in the current language (falls back to the stored title).
@@ -251,6 +274,8 @@ class CollectionScreen extends ConsumerWidget {
         return Icons.menu_book_outlined;
       case CollectionItemType.message:
         return Icons.message_outlined;
+      case CollectionItemType.verse:
+        return Icons.format_quote_rounded;
     }
   }
 
@@ -305,6 +330,12 @@ class CollectionScreen extends ConsumerWidget {
           );
         }
         break;
+      case CollectionItemType.verse:
+        final p = FavoriteVerse.parts(item);
+        if (p != null) {
+          await showBibleChapterReader(context, book: p.book, chapter: p.chapter, highlightVerse: p.verse);
+        }
+        break;
       case CollectionItemType.message:
         final msg = await ref.read(messageDetailProvider(item.id).future);
         if (msg != null && context.mounted) {
@@ -331,6 +362,8 @@ class CollectionScreen extends ConsumerWidget {
         return translate('Ausgabe');
       case CollectionItemType.message:
         return translate('Kurznachricht');
+      case CollectionItemType.verse:
+        return bpText('bp_verse_label');
     }
   }
 }

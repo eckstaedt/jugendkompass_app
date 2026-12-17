@@ -215,6 +215,12 @@ class UserPreferencesService {
     return _prefs.getString(key);
   }
 
+  int? getInt(String key) => _prefs.getInt(key);
+
+  Future<void> setInt(String key, int value) async {
+    await _prefs.setInt(key, value);
+  }
+
   Future<void> setString(String key, String value) async {
     await _prefs.setString(key, value);
   }

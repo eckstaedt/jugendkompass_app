@@ -1,72 +1,103 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:jugendkompass_app/core/services/device_registration_service.dart';
-import 'package:jugendkompass_app/data/models/bible_reading_plan_model.dart';
-import 'package:jugendkompass_app/data/services/bible_reading_plan_generator.dart';
+import 'package:jugendkompass_app/core/services/bible_plan_reminder_service.dart';
+import 'package:jugendkompass_app/data/models/collection_item_model.dart';
+import 'package:jugendkompass_app/data/services/bible_plan_catalog.dart';
 import 'package:jugendkompass_app/data/services/bible_reading_plan_service.dart';
+import 'package:jugendkompass_app/domain/providers/collection_provider.dart';
 
-/// The full, static 365-day reading plan (generated once, memoized).
-final bibleReadingPlanProvider = Provider<List<BibleReadingDay>>((ref) {
-  return BibleReadingPlanGenerator.generate();
-});
+/// Active plan and its checked chapters.
+class BiblePlanState {
+  final BiblePlan? plan;
+  final Map<int, Set<int>> checked;
+  const BiblePlanState(this.plan, this.checked);
 
-/// Today's day number (1-365) based on when the user started the plan.
-final bibleReadingTodayDayNumberProvider = Provider<int>((ref) {
-  return BibleReadingPlanService.instance.getCurrentDayNumber();
-});
+  int get todayDay => plan == null ? 1 : BibleReadingPlanService.instance.todayDay(plan!);
 
-/// Whether the user has already started the plan (tapped "Bibelleseplan
-/// starten"). While false, the intro screen is shown instead of the
-/// chapter overview.
-class BibleReadingHasStartedNotifier extends StateNotifier<bool> {
-  BibleReadingHasStartedNotifier() : super(BibleReadingPlanService.instance.hasStartedPlan());
+  bool isChecked(int day, int index) => checked[day]?.contains(index) ?? false;
 
-  Future<void> start() async {
-    await BibleReadingPlanService.instance.startPlan();
-    state = true;
-    // Enable the daily 06:30 reminder push for this device.
-    unawaited(DeviceRegistrationService.instance.updateBiblePlanStarted(true));
+  bool isDayDone(int day) =>
+      plan != null && BibleReadingPlanService.isDayDone(plan!, checked, day);
+
+  int get completedDays =>
+      plan == null ? 0 : BibleReadingPlanService.completedDays(plan!, checked);
+
+  bool get isPlanDone => plan != null && completedDays >= plan!.totalDays;
+}
+
+/// What a tick changed (for the celebration).
+enum BiblePlanTick { none, dayDone, planDone }
+
+class BiblePlanController extends StateNotifier<BiblePlanState> {
+  BiblePlanController() : super(_load());
+
+  static final _service = BibleReadingPlanService.instance;
+
+  static BiblePlanState _load() {
+    final plan = BiblePlanCatalog.byId(_service.activePlanId());
+    return BiblePlanState(plan, plan == null ? const {} : _service.checked(plan.id));
+  }
+
+  void _reload() {
+    state = _load();
+    unawaited(BiblePlanReminderService.instance.reschedule());
+  }
+
+  Future<void> activate(String planId, {bool restart = false}) async {
+    await _service.activate(planId, restart: restart);
+    _reload();
+  }
+
+  Future<void> deactivate() async {
+    await _service.deactivate();
+    _reload();
+  }
+
+  /// Ticks a chapter on/off.
+  Future<BiblePlanTick> toggle(int day, int index) async {
+    final plan = state.plan;
+    if (plan == null) return BiblePlanTick.none;
+    final wasDone = state.isDayDone(day);
+    await _service.toggle(plan.id, day, index);
+    return _afterChange(wasDone, day);
+  }
+
+  /// Ticks all chapters of [day] on (or off).
+  Future<BiblePlanTick> setDay(int day, bool done) async {
+    final plan = state.plan;
+    if (plan == null) return BiblePlanTick.none;
+    final wasDone = state.isDayDone(day);
+    await _service.setDay(plan.id, day, plan.days[day - 1].chapters.length, done);
+    return _afterChange(wasDone, day);
+  }
+
+  BiblePlanTick _afterChange(bool wasDone, int day) {
+    _reload();
+    if (wasDone || !state.isDayDone(day)) return BiblePlanTick.none;
+    return state.isPlanDone ? BiblePlanTick.planDone : BiblePlanTick.dayDone;
   }
 }
 
-final bibleReadingHasStartedProvider =
-    StateNotifierProvider<BibleReadingHasStartedNotifier, bool>(
-  (ref) => BibleReadingHasStartedNotifier(),
-);
+final biblePlanProvider =
+    StateNotifierProvider<BiblePlanController, BiblePlanState>((ref) => BiblePlanController());
 
-
-/// Manages which reading items are checked off, per day.
-///
-/// State: a map from day number to the set of checked reading indices.
-class BibleReadingCheckedNotifier extends StateNotifier<Map<int, Set<int>>> {
-  BibleReadingCheckedNotifier() : super(BibleReadingPlanService.instance.getCheckedReadings());
-
-  /// Toggles a reading item and returns whether it is now checked.
-  Future<bool> toggle(int dayNumber, int readingIndex) async {
-    state = await BibleReadingPlanService.instance.toggleReading(dayNumber, readingIndex);
-    return (state[dayNumber] ?? const {}).contains(readingIndex);
-  }
-
-  bool isChecked(int dayNumber, int readingIndex) {
-    return (state[dayNumber] ?? const {}).contains(readingIndex);
-  }
-
-  /// Whether every reading item for [dayNumber] (out of [totalReadings]) is
-  /// checked off.
-  bool isDayCompleted(int dayNumber, int totalReadings) {
-    final checked = state[dayNumber];
-    if (checked == null) return false;
-    return checked.length >= totalReadings;
-  }
-
-  /// Total number of fully-completed days across the whole plan.
-  int completedDaysCount(List<BibleReadingDay> plan) {
-    return plan.where((day) => isDayCompleted(day.dayNumber, day.chapters.length)).length;
-  }
+/// Progress (0…1) of any plan, active or not – for the picker.
+double biblePlanProgress(BiblePlan plan) {
+  final service = BibleReadingPlanService.instance;
+  if (service.startDate(plan.id) == null) return 0;
+  return BibleReadingPlanService.completedDays(plan, service.checked(plan.id)) / plan.totalDays;
 }
 
-final bibleReadingCheckedProvider =
-    StateNotifierProvider<BibleReadingCheckedNotifier, Map<int, Set<int>>>(
-  (ref) => BibleReadingCheckedNotifier(),
-);
+bool biblePlanEverStarted(BiblePlan plan) =>
+    BibleReadingPlanService.instance.startDate(plan.id) != null;
+
+/// Saved favourite verses (newest first), stored in the app's collection
+/// ("Gespeichert") as type `verse`.
+final bibleFavoriteVersesProvider = Provider<List<CollectionItem>>((ref) {
+  return ref
+      .watch(collectionProvider)
+      .where((i) => i.type == CollectionItemType.verse)
+      .toList()
+    ..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+});
