@@ -27,7 +27,13 @@ class BibleTranslation {
 
   /// getbible.net id used when bolls.life can't be reached.
   final String? fallback;
-  const BibleTranslation(this.id, this.name, {this.bolls = true, this.fallback});
+
+  /// Different source id for the New Testament (books 40–66), e.g. Hebrew.
+  final String? ntId;
+  const BibleTranslation(this.id, this.name, {this.bolls = true, this.fallback, this.ntId});
+
+  /// Source id for book number [nr].
+  String sourceFor(int nr) => nr >= 40 && ntId != null ? ntId! : id;
 }
 
 /// Bible text, chapter by chapter, cached in memory and on disk (a chapter is
@@ -40,40 +46,32 @@ class BibleTextService {
   static final BibleTextService instance = BibleTextService._();
 
   /// Translations per app language; the first one is the default.
+  ///
+  /// ONLY public-domain texts: modern translations (Schlachter 2000, Hoffnung
+  /// für Alle, ESV, NIV, RV1960 …) are copyrighted and need the publisher's
+  /// licence, also when an API serves them for free. Add one here only with a
+  /// written licence (App Store guideline 5.2.1).
   static const Map<String, List<BibleTranslation>> options = {
     'de': [
-      BibleTranslation('S00', 'Schlachter 2000', fallback: 'schlachter'),
       BibleTranslation('LUT', 'Luther 1912', fallback: 'elberfelder'),
+      BibleTranslation('elberfelder1905', 'Elberfelder 1905', bolls: false),
       BibleTranslation('ELB', 'Elberfelder 1871', fallback: 'elberfelder'),
-      BibleTranslation('MB', 'Menge-Bibel'),
-      BibleTranslation('HFA', 'Hoffnung für Alle'),
-      BibleTranslation('NeU', 'Neue evangelistische Übersetzung'),
-      BibleTranslation('SCH', 'Schlachter 1951', fallback: 'schlachter'),
     ],
     'en': [
-      BibleTranslation('ESV', 'English Standard Version'),
-      BibleTranslation('NLT', 'New Living Translation'),
-      BibleTranslation('NKJV', 'New King James Version'),
+      BibleTranslation('WEB', 'World English Bible', fallback: 'web'),
       BibleTranslation('BSB', 'Berean Standard Bible'),
       BibleTranslation('KJV', 'King James Version', fallback: 'kjv'),
-      BibleTranslation('WEB', 'World English Bible', fallback: 'web'),
     ],
-    'ru': [
-      BibleTranslation('SYNOD', 'Синодальный перевод', fallback: 'synodal'),
-      BibleTranslation('NRT', 'Новый русский перевод'),
+    'ru': [BibleTranslation('SYNOD', 'Синодальный перевод', fallback: 'synodal')],
+    'es': [BibleTranslation('valera', 'Reina-Valera 1909', bolls: false)],
+    'pl': [BibleTranslation('BG', 'Biblia gdańska 1881', fallback: 'polugdanska')],
+    // No public-domain Turkish text available: German and English instead.
+    'tr': [
+      BibleTranslation('LUT', 'Luther 1912 (Deutsch)', fallback: 'elberfelder'),
+      BibleTranslation('WEB', 'World English Bible (English)', fallback: 'web'),
     ],
-    'es': [
-      BibleTranslation('RV1960', 'Reina-Valera 1960', fallback: 'valera'),
-      BibleTranslation('NTV', 'Nueva Traducción Viviente'),
-      BibleTranslation('LBLA', 'La Biblia de las Américas'),
-    ],
-    'pl': [
-      BibleTranslation('BW', 'Biblia warszawska'),
-      BibleTranslation('UBG18', 'Uwspółcześniona Biblia gdańska'),
-      BibleTranslation('BG', 'Biblia gdańska', fallback: 'polugdanska'),
-    ],
-    'tr': [BibleTranslation('turkish', 'Kutsal Kitap', bolls: false)],
-    'he': [BibleTranslation('modernhebrew', 'עברית מודרנית', bolls: false)],
+    // Hebrew Old Testament (Westminster Leningrad Codex) + Delitzsch NT 1877.
+    'he': [BibleTranslation('WLC', 'תנ״ך + דליטש 1877', ntId: 'DHNT')],
   };
 
   static String get _lang => AppTranslations.currentLanguage.locale.languageCode;
@@ -141,8 +139,8 @@ class BibleTextService {
     String body;
     try {
       body = await _get(tr.bolls
-          ? 'https://bolls.life/get-text/${tr.id}/$nr/$chapter/'
-          : 'https://api.getbible.net/v2/${tr.id}/$nr/$chapter.json');
+          ? 'https://bolls.life/get-text/${tr.sourceFor(nr)}/$nr/$chapter/'
+          : 'https://api.getbible.net/v2/${tr.sourceFor(nr)}/$nr/$chapter.json');
       verses = _parse(body, tr);
       if (verses.isEmpty) throw const FormatException('Leeres Kapitel');
     } catch (e) {

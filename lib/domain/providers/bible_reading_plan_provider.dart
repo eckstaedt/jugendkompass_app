@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jugendkompass_app/data/services/user_preferences_service.dart';
 import 'package:jugendkompass_app/core/services/bible_plan_reminder_service.dart';
 import 'package:jugendkompass_app/data/models/collection_item_model.dart';
 import 'package:jugendkompass_app/data/services/bible_plan_catalog.dart';
@@ -105,3 +106,19 @@ final bibleFavoriteVersesProvider = Provider<List<CollectionItem>>((ref) {
 /// Bumped when the reader picks another Bible translation (widgets that show
 /// Bible text watch it together with the language).
 final bibleTranslationRevisionProvider = StateProvider<int>((ref) => 0);
+
+const _kShowFavoritesKey = 'bible_plan_show_favorites';
+
+/// Favourite-verse features (heart at the key verse, list, tap to save) on/off.
+final bibleShowFavoritesProvider = StateProvider<bool>((ref) {
+  try {
+    return UserPreferencesService.instance.getBool(_kShowFavoritesKey) ?? true;
+  } catch (_) {
+    return true;
+  }
+});
+
+Future<void> setBibleShowFavorites(WidgetRef ref, bool value) async {
+  ref.read(bibleShowFavoritesProvider.notifier).state = value;
+  await UserPreferencesService.instance.setBool(_kShowFavoritesKey, value);
+}

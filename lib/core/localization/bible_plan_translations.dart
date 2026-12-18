@@ -283,6 +283,16 @@ const Map<String, Map<String, String>> _t = {
     'de': '{p} % gelesen', 'en': '{p}% read', 'ru': '{p} % прочитано', 'es': '{p} % leído', 'pl': '{p}% przeczytane', 'tr': '%{p} okundu', 'he': '{p}% נקרא',
   },
 
+  'bp_bibleserver': {
+    'de': 'In Schlachter 2000 auf bibleserver.com lesen', 'en': 'Read in the ESV on bibleserver.com', 'ru': 'Читать в НРП на bibleserver.com', 'es': 'Leer en bibleserver.com', 'pl': 'Czytaj na bibleserver.com', 'tr': 'bibleserver.com’da oku', 'he': 'קרא ב-bibleserver.com',
+  },
+  'bp_show_favorites': {
+    'de': 'Lieblingsverse', 'en': 'Favourite verses', 'ru': 'Любимые стихи', 'es': 'Versículos favoritos', 'pl': 'Ulubione wersety', 'tr': 'Favori ayetler', 'he': 'פסוקים אהובים',
+  },
+  'bp_show_favorites_sub': {
+    'de': 'Herz am Schlüsselvers, Liste und Speichern per Tipp', 'en': 'Heart on the key verse, list and tap to save', 'ru': 'Сердечко у ключевого стиха, список и сохранение касанием', 'es': 'Corazón en el versículo clave, lista y guardar con un toque', 'pl': 'Serce przy kluczowym wersecie, lista i zapis dotknięciem', 'tr': 'Anahtar ayette kalp, liste ve dokunarak kaydetme', 'he': 'לב בפסוק המפתח, רשימה ושמירה בהקשה',
+  },
+
   // ── Plans ──
   'bp_bible_year_title': {
     'de': 'Die Bibel in einem Jahr', 'en': 'The Bible in a year', 'ru': 'Библия за год',

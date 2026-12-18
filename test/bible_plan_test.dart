@@ -143,8 +143,15 @@ void main() {
     expect(BibleTextService.cleanText('<i>Ein Psalm Davids.</i> Der Herr'), 'Ein Psalm Davids. Der Herr');
   });
 
-  test('German default translation is Schlachter 2000', () {
-    expect(BibleTextService.options['de']!.first.id, 'S00');
+  test('only public-domain translations, German default Luther 1912', () {
+    expect(BibleTextService.options['de']!.first.id, 'LUT');
+    const copyrighted = {'S00', 'SCH', 'HFA', 'NeU', 'MB', 'ESV', 'NLT', 'NKJV', 'NIV', 'NIV2011',
+      'NRT', 'RV1960', 'NTV', 'LBLA', 'BW', 'UBG18', 'turkish', 'modernhebrew', 'schlachter'};
+    for (final list in BibleTextService.options.values) {
+      for (final t in list) {
+        expect(copyrighted.contains(t.id), isFalse, reason: t.id);
+      }
+    }
     for (final list in BibleTextService.options.values) {
       expect(list.map((t) => t.id).toSet().length, list.length);
     }
