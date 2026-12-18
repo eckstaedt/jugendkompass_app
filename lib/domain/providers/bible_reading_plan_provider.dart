@@ -109,12 +109,13 @@ final bibleTranslationRevisionProvider = StateProvider<int>((ref) => 0);
 
 const _kShowFavoritesKey = 'bible_plan_show_favorites';
 
-/// Favourite-verse features (heart at the key verse, list, tap to save) on/off.
+/// Favourite-verse features (heart at the key verse, list, tap to save);
+/// off by default, switch on in the plan settings.
 final bibleShowFavoritesProvider = StateProvider<bool>((ref) {
   try {
-    return UserPreferencesService.instance.getBool(_kShowFavoritesKey) ?? true;
+    return UserPreferencesService.instance.getBool(_kShowFavoritesKey) ?? false;
   } catch (_) {
-    return true;
+    return false;
   }
 });
 

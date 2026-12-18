@@ -43,6 +43,11 @@ Color _cardOf(BuildContext context) => Theme.of(context).brightness == Brightnes
 
 const _accent = DesignTokens.primaryRed;
 
+/// Accent for icons and small text: the dark red is too dark on a dark
+/// background, so dark mode uses the light red.
+Color _accentOf(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? DesignTokens.primaryRedOnDark : DesignTokens.primaryRed;
+
 /// Bible reading plans: picker (no plan yet) or the active plan with today's
 /// reading, key verse, ticking off and favourite verses.
 class BibleReadingPlanScreen extends ConsumerStatefulWidget {
@@ -607,7 +612,9 @@ class _KeyVerseCardState extends ConsumerState<_KeyVerseCard> {
         final text = snap.data;
         final failed = snap.connectionState == ConnectionState.done && text == null;
         return Material(
-          color: _accent.withValues(alpha: 0.08),
+          color: theme.brightness == Brightness.dark
+              ? DesignTokens.primaryRedOnDark.withValues(alpha: 0.10)
+              : _accent.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
           child: InkWell(
             borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
@@ -624,7 +631,7 @@ class _KeyVerseCardState extends ConsumerState<_KeyVerseCard> {
                         Text(
                           bpText(k.curated ? 'bp_key_verse' : 'bp_from_reading').toUpperCase(),
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: _accent,
+                            color: _accentOf(context),
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.8,
                           ),
@@ -674,7 +681,7 @@ class _KeyVerseCardState extends ConsumerState<_KeyVerseCard> {
                                       saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                                       key: ValueKey(saved),
                                       size: 20,
-                                      color: _accent.withValues(alpha: saved ? 1 : 0.6),
+                                      color: _accentOf(context).withValues(alpha: saved ? 1 : 0.6),
                                     ),
                                   ),
                                 ),
@@ -776,12 +783,12 @@ class _ChapterTile extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: _accent.withValues(alpha: 0.08),
+                  color: _accentOf(context).withValues(alpha: isDark ? 0.16 : 0.08),
                   shape: BoxShape.circle,
                 ),
                 child: Tooltip(
                   message: bpText('bp_read'),
-                  child: const Icon(Icons.menu_book_rounded, size: 20, color: _accent),
+                  child: Icon(Icons.menu_book_rounded, size: 20, color: _accentOf(context)),
                 ),
               ),
             ),
