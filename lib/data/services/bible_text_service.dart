@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:jugendkompass_app/data/services/bible_plan_catalog.dart';
 import 'package:jugendkompass_app/data/services/user_preferences_service.dart';
@@ -23,7 +24,10 @@ class BibleTranslation {
 
   /// true = bolls.life, false = getbible.net.
   final bool bolls;
-  const BibleTranslation(this.id, this.name, {this.bolls = true});
+
+  /// getbible.net id used when bolls.life can't be reached.
+  final String? fallback;
+  const BibleTranslation(this.id, this.name, {this.bolls = true, this.fallback});
 }
 
 /// Bible text, chapter by chapter, cached in memory and on disk (a chapter is
@@ -38,35 +42,35 @@ class BibleTextService {
   /// Translations per app language; the first one is the default.
   static const Map<String, List<BibleTranslation>> options = {
     'de': [
-      BibleTranslation('S00', 'Schlachter 2000'),
-      BibleTranslation('LUT', 'Luther 1912'),
-      BibleTranslation('ELB', 'Elberfelder 1871'),
+      BibleTranslation('S00', 'Schlachter 2000', fallback: 'schlachter'),
+      BibleTranslation('LUT', 'Luther 1912', fallback: 'elberfelder'),
+      BibleTranslation('ELB', 'Elberfelder 1871', fallback: 'elberfelder'),
       BibleTranslation('MB', 'Menge-Bibel'),
       BibleTranslation('HFA', 'Hoffnung für Alle'),
       BibleTranslation('NeU', 'Neue evangelistische Übersetzung'),
-      BibleTranslation('SCH', 'Schlachter 1951'),
+      BibleTranslation('SCH', 'Schlachter 1951', fallback: 'schlachter'),
     ],
     'en': [
       BibleTranslation('ESV', 'English Standard Version'),
       BibleTranslation('NLT', 'New Living Translation'),
       BibleTranslation('NKJV', 'New King James Version'),
       BibleTranslation('BSB', 'Berean Standard Bible'),
-      BibleTranslation('KJV', 'King James Version'),
-      BibleTranslation('WEB', 'World English Bible'),
+      BibleTranslation('KJV', 'King James Version', fallback: 'kjv'),
+      BibleTranslation('WEB', 'World English Bible', fallback: 'web'),
     ],
     'ru': [
-      BibleTranslation('SYNOD', 'Синодальный перевод'),
+      BibleTranslation('SYNOD', 'Синодальный перевод', fallback: 'synodal'),
       BibleTranslation('NRT', 'Новый русский перевод'),
     ],
     'es': [
-      BibleTranslation('RV1960', 'Reina-Valera 1960'),
+      BibleTranslation('RV1960', 'Reina-Valera 1960', fallback: 'valera'),
       BibleTranslation('NTV', 'Nueva Traducción Viviente'),
       BibleTranslation('LBLA', 'La Biblia de las Américas'),
     ],
     'pl': [
       BibleTranslation('BW', 'Biblia warszawska'),
       BibleTranslation('UBG18', 'Uwspółcześniona Biblia gdańska'),
-      BibleTranslation('BG', 'Biblia gdańska'),
+      BibleTranslation('BG', 'Biblia gdańska', fallback: 'polugdanska'),
     ],
     'tr': [BibleTranslation('turkish', 'Kutsal Kitap', bolls: false)],
     'he': [BibleTranslation('modernhebrew', 'עברית מודרנית', bolls: false)],
@@ -129,19 +133,58 @@ class BibleTextService {
       } catch (_) {}
     }
 
-    final url = tr.bolls
-        ? 'https://bolls.life/get-text/${tr.id}/$nr/$chapter/'
-        : 'https://api.getbible.net/v2/${tr.id}/$nr/$chapter.json';
-    final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 12));
-    if (res.statusCode != 200) throw HttpException('Bibeltext ${res.statusCode}');
-    final body = utf8.decode(res.bodyBytes);
-    final verses = _parse(body, tr);
-    if (verses.isEmpty) throw const FormatException('Leeres Kapitel');
+    List<BibleVerse> verses;
+    String body;
+    try {
+      body = await _get(tr.bolls
+          ? 'https://bolls.life/get-text/${tr.id}/$nr/$chapter/'
+          : 'https://api.getbible.net/v2/${tr.id}/$nr/$chapter.json');
+      verses = _parse(body, tr);
+      if (verses.isEmpty) throw const FormatException('Leeres Kapitel');
+    } catch (e) {
+      final fb = tr.fallback;
+      if (fb == null) rethrow;
+      // Second source (same or closest translation); kept in memory only.
+      final alt = BibleTranslation(fb, tr.name, bolls: false);
+      verses = _parse(await _get('https://api.getbible.net/v2/$fb/$nr/$chapter.json'), alt);
+      if (verses.isEmpty) rethrow;
+      return _memory[key] = verses;
+    }
     try {
       await file?.parent.create(recursive: true);
       await file?.writeAsString(body);
     } catch (_) {}
     return _memory[key] = verses;
+  }
+
+  /// HTTP client that connects via IPv4 first: api.getbible.net announces
+  /// IPv6 addresses that often don't answer, and a hanging IPv6 connect made
+  /// the key verse take minutes.
+  static final http.Client _client = _makeClient();
+
+  static http.Client _makeClient() {
+    if (kIsWeb) return http.Client();
+    final c = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    c.connectionFactory = (uri, proxyHost, proxyPort) async {
+      final host = proxyHost ?? uri.host;
+      final port = proxyPort ?? uri.port;
+      final found = await InternetAddress.lookup(host);
+      final addr = found.firstWhere(
+        (a) => a.type == InternetAddressType.IPv4,
+        orElse: () => found.first,
+      );
+      if (proxyHost == null && uri.scheme == 'https') {
+        return SecureSocket.startConnect(addr, port);
+      }
+      return Socket.startConnect(addr, port);
+    };
+    return IOClient(c);
+  }
+
+  static Future<String> _get(String url) async {
+    final res = await _client.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200) throw HttpException('Bibeltext ${res.statusCode}');
+    return utf8.decode(res.bodyBytes);
   }
 
   static List<BibleVerse> _parse(String json, BibleTranslation tr) {
