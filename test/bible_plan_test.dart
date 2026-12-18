@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jugendkompass_app/core/localization/bible_plan_translations.dart';
 import 'package:jugendkompass_app/core/services/bible_plan_reminder_service.dart';
@@ -147,4 +149,18 @@ void main() {
       expect(list.map((t) => t.id).toSet().length, list.length);
     }
   });
+
+  test('chapter loading always finishes (never waits for itself)', () async {
+    SharedPreferences.setMockInitialValues({});
+    await UserPreferencesService.instance.init();
+    // With or without network: the load has to finish (text or error),
+    // never hang.
+    Object? outcome;
+    try {
+      outcome = await BibleTextService.instance.chapter('Lukas', 1).timeout(const Duration(seconds: 25));
+    } catch (e) {
+      outcome = e;
+    }
+    expect(outcome, isNot(isA<TimeoutException>()));
+  }, timeout: const Timeout(Duration(seconds: 40)));
 }

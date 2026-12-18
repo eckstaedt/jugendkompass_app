@@ -109,7 +109,11 @@ class BibleTextService {
     final key = '${tr.id}/$nr/$chapter';
     final mem = _memory[key];
     if (mem != null) return Future.value(mem);
-    return _loading[key] ??= _load(tr, nr, chapter, key).whenComplete(() => _loading.remove(key));
+    // Block body on purpose: `=> _loading.remove(key)` would return this very
+    // future to whenComplete, which then waits for itself forever.
+    return _loading[key] ??= _load(tr, nr, chapter, key).whenComplete(() {
+      _loading.remove(key);
+    });
   }
 
   /// Loads chapters in the background (e.g. today's reading).
