@@ -406,17 +406,22 @@ async function loadUnit(supabase: SupabaseClient, job: ClaimedJob): Promise<Tran
       };
     }
     case "announcement": {
-      const row = await single(supabase.from("app_announcements").select("id, title, message").eq("id", id));
+      const row = await single(supabase.from("app_announcements")
+        .select("id, title, message, button_label, outdated_title, outdated_message").eq("id", id));
       if (!row) return null;
       return {
         store: "entity",
         entityType: "announcement",
         key: String(row.id),
-        contentLabel: "full-screen in-app announcement (short title and message)",
+        contentLabel: "in-app announcement and push (short title, message, button label, update hint)",
         fields: compact([
           field("title", row.title, "title"),
           field("message", row.message, "body"),
+          field("button_label", row.button_label, "name"),
+          field("outdated_title", row.outdated_title, "title"),
+          field("outdated_message", row.outdated_message, "body"),
         ]),
+        ownedPrefixes: ["button_label", "outdated_"],
       };
     }
     default:

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jugendkompass_app/core/constants/supabase_constants.dart';
 import 'package:jugendkompass_app/data/models/app_announcement_model.dart';
@@ -10,38 +11,33 @@ import 'package:jugendkompass_app/data/services/supabase_service.dart';
 class AnnouncementRepository {
   static const _dismissedKey = 'dismissed_announcements';
 
+  /// Installed app version ("2.3.19"), cached.
+  static Future<String>? _version;
+  static Future<String> installedVersion() => _version ??= PackageInfo.fromPlatform()
+      .then((info) => info.version)
+      .catchError((Object _) => '0.0.0');
+
+  @visibleForTesting
+  static void resetVersionCache() => _version = null;
+
   /// Returns the announcement to show right now, or null.
   ///
   /// Title and message come in [language]: the automatic translation
   /// (entity_translations, type 'announcement') replaces the German text; a
   /// manual entry in the `translations` column still wins over it.
+  /// Announcements with a minimum version this app does not reach are
+  /// returned too (the overlay shows the update window), unless the admin
+  /// switched the update window off.
   Future<AppAnnouncement?> fetchAnnouncementToShow(String language) async {
     try {
-      final client = SupabaseService.instance.client;
-      final nowIso = DateTime.now().toUtc().toIso8601String();
-      final response = await client
-          .from(SupabaseConstants.appAnnouncementsTable)
-          .select()
-          .eq('is_active', true)
-          .lte('starts_at', nowIso)
-          .gt('ends_at', nowIso)
-          .order('starts_at', ascending: false)
-          .limit(5);
-      final rows = (response as List)
-          .map((row) => Map<String, dynamic>.from(row as Map))
-          .toList();
-      await ContentLocalizer.forClient(client).localizeEntityRows(
-        rows,
-        language,
-        entityType: 'announcement',
-        fields: const {'title': 'title', 'message': 'message'},
-      );
-
+      final rows = await _load(language);
       final dismissed = await _dismissedIds();
+      final version = await installedVersion();
       final now = DateTime.now();
       for (final row in rows) {
         final a = AppAnnouncement.fromJson(row);
         if (!a.isActiveAt(now)) continue;
+        if (a.isOutdatedFor(version) && !a.outdatedEnabled) continue;
         if (a.showOnce && dismissed.contains(a.id)) continue;
         return a;
       }
@@ -50,6 +46,59 @@ class AnnouncementRepository {
       debugPrint('[Announcement] fetch failed: $e');
     }
     return null;
+  }
+
+  /// One announcement by id (tapped push), ignoring time window and
+  /// "show once"; null if it is gone or switched off.
+  Future<AppAnnouncement?> fetchById(String id, String language) async {
+    try {
+      final rows = await _load(language, id: id);
+      return rows.isEmpty ? null : AppAnnouncement.fromJson(rows.first);
+    } catch (e) {
+      debugPrint('[Announcement] fetch $id failed: $e');
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _load(String language, {String? id}) async {
+    final client = SupabaseService.instance.client;
+    List<dynamic> response;
+    try {
+      response = await client.rpc(
+        'get_app_announcements',
+        params: id == null ? const {} : {'p_id': id},
+      ) as List<dynamic>;
+    } catch (e) {
+      // Server without the function yet: read the table directly.
+      debugPrint('[Announcement] rpc failed, reading table: $e');
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+      var query = client
+          .from(SupabaseConstants.appAnnouncementsTable)
+          .select()
+          .eq('is_active', true);
+      if (id != null) {
+        query = query.eq('id', id);
+      } else {
+        query = query.lte('starts_at', nowIso).gt('ends_at', nowIso);
+      }
+      response = await query.order('starts_at', ascending: false).limit(5);
+    }
+    final rows = response
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+    await ContentLocalizer.forClient(client).localizeEntityRows(
+      rows,
+      language,
+      entityType: 'announcement',
+      fields: const {
+        'title': 'title',
+        'message': 'message',
+        'button_label': 'button_label',
+        'outdated_title': 'outdated_title',
+        'outdated_message': 'outdated_message',
+      },
+    );
+    return rows;
   }
 
   Future<void> markDismissed(String id) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +23,8 @@ import 'package:jugendkompass_app/presentation/screens/reading_plan/bible_readin
 import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart'
     show kVideoPlayerRouteName;
 import 'package:google_fonts/google_fonts.dart';
+import 'package:jugendkompass_app/presentation/widgets/announcement/announcement_overlay.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Service for handling deep links from push notifications.
 ///
@@ -69,6 +73,25 @@ class DeepLinkService {
     if (contentType == null) {
       debugPrint('[DeepLink] Missing contentType in data: $data');
       return;
+    }
+
+    // Announcements (admin → Popups → Push): window of the announcement, a
+    // link, or the update window for an app older than its minimum version.
+    final announcementId = data['announcementId'] as String?;
+    switch (contentType.toLowerCase()) {
+      case 'announcement_update':
+        if (announcementId != null) {
+          AnnouncementOverlay.present(announcementId, update: true);
+        }
+        return;
+      case 'announcement':
+        final url = Uri.tryParse(data['url'] as String? ?? '');
+        if (url != null && url.hasScheme) {
+          unawaited(launchUrl(url, mode: LaunchMode.externalApplication));
+        } else if (announcementId != null) {
+          AnnouncementOverlay.present(announcementId);
+        }
+        return;
     }
 
     // The Bible reading plan reminder has no associated content_id — it

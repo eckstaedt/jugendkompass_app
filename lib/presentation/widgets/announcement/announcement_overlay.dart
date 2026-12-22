@@ -2,22 +2,45 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
+import 'package:jugendkompass_app/core/services/deep_link_service.dart';
+import 'package:jugendkompass_app/core/services/force_update_service.dart';
 import 'package:jugendkompass_app/data/models/app_announcement_model.dart';
 import 'package:jugendkompass_app/data/repositories/announcement_repository.dart';
 import 'package:jugendkompass_app/domain/providers/language_provider.dart';
 import 'package:jugendkompass_app/presentation/widgets/feedback/feedback_sheet.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Wraps the whole app (inside `MaterialApp.builder`) and shows the currently
 /// active remote announcement (Supabase table `app_announcements`) as a
 /// full-screen overlay on app start and whenever the app returns to the
-/// foreground.
+/// foreground – or right away when a push of it is tapped ([present]).
+///
+/// Two variants: the normal window (button leads to the announcement's
+/// target), and – when the app is older than the announcement's minimum
+/// version – the update window (button opens the store).
 class AnnouncementOverlay extends ConsumerStatefulWidget {
-  const AnnouncementOverlay({super.key, required this.child, this.repository});
+  const AnnouncementOverlay({
+    super.key,
+    required this.child,
+    this.repository,
+    this.navigatorKey,
+  });
 
   final Widget child;
 
   /// Injectable for tests; defaults to the Supabase-backed repository.
   final AnnouncementRepository? repository;
+
+  /// The app's navigator, used to open the announcement's target.
+  final GlobalKey<NavigatorState>? navigatorKey;
+
+  static final ValueNotifier<({String id, bool update})?> _requests =
+      ValueNotifier(null);
+
+  /// Shows announcement [id] now (tapped push). [update] = show the update
+  /// window even if the version check would not.
+  static void present(String id, {bool update = false}) =>
+      _requests.value = (id: id, update: update);
 
   @override
   ConsumerState<AnnouncementOverlay> createState() =>
@@ -29,18 +52,27 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
   late final AnnouncementRepository _repository =
       widget.repository ?? AnnouncementRepository();
   AppAnnouncement? _announcement;
+  bool _outdated = false;
   bool _checking = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    AnnouncementOverlay._requests.addListener(_onRequest);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (AnnouncementOverlay._requests.value != null) {
+        _onRequest();
+      } else {
+        _check();
+      }
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    AnnouncementOverlay._requests.removeListener(_onRequest);
     super.dispose();
   }
 
@@ -56,18 +88,37 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
       final language = ref.read(languageProvider).locale.languageCode;
       final a = await _repository.fetchAnnouncementToShow(language);
       if (!mounted || a == null) return;
-      if (a.imageUrl != null && !a.imageUrl!.startsWith('asset:')) {
-        // Warm the cache so the image appears together with the text.
-        try {
-          await precacheImage(NetworkImage(a.imageUrl!), context);
-        } catch (_) {}
-        if (!mounted) return;
-      }
-      setState(() => _announcement = a);
-      FeedbackPrompt.announcementVisible.value = true;
+      await _show(a, update: false);
     } finally {
       _checking = false;
     }
+  }
+
+  Future<void> _onRequest() async {
+    final request = AnnouncementOverlay._requests.value;
+    if (request == null) return;
+    AnnouncementOverlay._requests.value = null;
+    final language = ref.read(languageProvider).locale.languageCode;
+    final a = await _repository.fetchById(request.id, language);
+    if (!mounted || a == null) return;
+    await _show(a, update: request.update);
+  }
+
+  Future<void> _show(AppAnnouncement a, {required bool update}) async {
+    final version = await AnnouncementRepository.installedVersion();
+    if (!mounted) return;
+    if (a.imageUrl != null && !a.imageUrl!.startsWith('asset:')) {
+      // Warm the cache so the image appears together with the text.
+      try {
+        await precacheImage(NetworkImage(a.imageUrl!), context);
+      } catch (_) {}
+      if (!mounted) return;
+    }
+    setState(() {
+      _announcement = a;
+      _outdated = update || a.isOutdatedFor(version);
+    });
+    FeedbackPrompt.announcementVisible.value = true;
   }
 
   Future<void> _dismiss() async {
@@ -78,9 +129,48 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
     if (a.showOnce) await _repository.markDismissed(a.id);
   }
 
+  /// Main button: update, or open the target.
+  Future<void> _primary() async {
+    final a = _announcement;
+    if (a == null) return;
+    if (_outdated) {
+      await ForceUpdateService.instance.startUpdate();
+      if (a.dismissible) await _dismiss();
+      return;
+    }
+    if (a.dismissible) await _dismiss();
+    if (a.actionType == 'url') {
+      final uri = Uri.tryParse(a.actionId ?? '');
+      if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
+      return;
+    }
+    final navContext = widget.navigatorKey?.currentContext;
+    if (navContext == null || !navContext.mounted) return;
+    await DeepLinkService.instance.handleNotificationTap(
+      context: navContext,
+      ref: ref,
+      data: {'contentType': a.actionType, 'contentId': ?a.actionId},
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = _announcement;
+    final language = ref.watch(languageProvider).locale.languageCode;
+    String? primaryLabel;
+    var primaryAction = false;
+    if (a != null) {
+      if (_outdated) {
+        primaryLabel = context.tr('announcement_update_button');
+        primaryAction = true;
+      } else if (a.hasAction && (a.dismissible || a.actionType == 'url')) {
+        primaryLabel =
+            a.localizedButtonLabel(language) ?? context.tr('announcement_open');
+        primaryAction = true;
+      } else if (a.dismissible) {
+        primaryLabel = context.tr('announcement_ok');
+      }
+    }
     return Stack(
       children: [
         widget.child,
@@ -90,10 +180,23 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
             child: a == null
                 ? const SizedBox.shrink()
                 : _AnnouncementView(
-                    key: ValueKey(a.id),
+                    key: ValueKey('${a.id}-$_outdated'),
                     announcement: a,
-                    languageCode:
-                        ref.watch(languageProvider).locale.languageCode,
+                    title: _outdated
+                        ? a.localizedOutdatedTitle(language) ??
+                            context.tr('announcement_update_title')
+                        : a.localizedTitle(language),
+                    message: _outdated
+                        ? a.localizedOutdatedMessage(language) ??
+                            context.tr('announcement_update_message')
+                        : a.localizedMessage(language),
+                    primaryLabel: primaryLabel,
+                    onPrimary: primaryLabel == null
+                        ? null
+                        : (primaryAction ? _primary : _dismiss),
+                    secondaryLabel: primaryAction && a.dismissible
+                        ? context.tr('announcement_later')
+                        : null,
                     onClose: a.dismissible ? _dismiss : null,
                   ),
           ),
@@ -107,12 +210,20 @@ class _AnnouncementView extends StatelessWidget {
   const _AnnouncementView({
     super.key,
     required this.announcement,
-    required this.languageCode,
+    required this.title,
+    required this.message,
+    required this.primaryLabel,
+    required this.onPrimary,
+    required this.secondaryLabel,
     required this.onClose,
   });
 
   final AppAnnouncement announcement;
-  final String languageCode;
+  final String title;
+  final String message;
+  final String? primaryLabel;
+  final VoidCallback? onPrimary;
+  final String? secondaryLabel;
   final VoidCallback? onClose;
 
   @override
@@ -159,7 +270,7 @@ class _AnnouncementView extends StatelessWidget {
                         ),
                       if (image != null) const SizedBox(height: 32),
                       Text(
-                        announcement.localizedTitle(languageCode),
+                        title,
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                               fontWeight: FontWeight.w700,
@@ -168,20 +279,20 @@ class _AnnouncementView extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        announcement.localizedMessage(languageCode),
+                        message,
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                               height: 1.5,
                               color: DesignTokens.getTextSecondary(brightness),
                             ),
                       ),
-                      if (onClose != null) ...[
+                      if (primaryLabel != null && onPrimary != null) ...[
                         const SizedBox(height: 32),
                         SizedBox(
                           width: double.infinity,
                           height: 52,
                           child: FilledButton(
-                            onPressed: onClose,
+                            onPressed: onPrimary,
                             style: FilledButton.styleFrom(
                               backgroundColor: DesignTokens.primaryRed,
                               foregroundColor: Colors.white,
@@ -191,11 +302,24 @@ class _AnnouncementView extends StatelessWidget {
                               ),
                             ),
                             child: Text(
-                              context.tr('announcement_ok'),
+                              primaryLabel!,
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
                               ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (secondaryLabel != null && onClose != null) ...[
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: onClose,
+                          child: Text(
+                            secondaryLabel!,
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: DesignTokens.getTextSecondary(brightness),
                             ),
                           ),
                         ),

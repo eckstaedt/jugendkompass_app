@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'dart:io' show File, Platform;
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -214,8 +215,15 @@ class FCMService {
     if (response.payload != null && _onNotificationTap != null) {
       try {
         // Parse the payload - we'll store the data as JSON string
+        final raw = response.payload!;
+        if (raw.startsWith('{')) {
+          final data = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+          _logOpen(data['pushId'] as String?);
+          _onNotificationTap!(data);
+          return;
+        }
         final data = <String, dynamic>{};
-        final parts = response.payload!.split('|');
+        final parts = raw.split('|');
         if (parts.length >= 2) {
           data['contentType'] = parts[0];
           data['contentId'] = parts[1];
@@ -343,9 +351,15 @@ class FCMService {
 
     // Create payload string for tap handling
     final data = message.data;
-    final payload = data.containsKey('contentType') && data.containsKey('contentId')
-        ? '${data['contentType']}|${data['contentId']}|${data['pushId'] ?? ''}'
-        : null;
+    // Announcements carry more keys (announcementId, url): JSON payload.
+    final String? payload;
+    if (data.containsKey('announcementId')) {
+      payload = jsonEncode(data);
+    } else if (data.containsKey('contentType') && data.containsKey('contentId')) {
+      payload = '${data['contentType']}|${data['contentId']}|${data['pushId'] ?? ''}';
+    } else {
+      payload = null;
+    }
 
     // Image of the push (if any) – shown big on Android, attached on iOS.
     final imageUrl = notification.android?.imageUrl ??

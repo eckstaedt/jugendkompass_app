@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jugendkompass_app/data/models/app_announcement_model.dart';
 import 'package:jugendkompass_app/data/repositories/announcement_repository.dart';
@@ -20,8 +21,36 @@ class _FakeRepository extends AnnouncementRepository {
   }
 
   @override
+  Future<AppAnnouncement?> fetchById(String id, String language) async =>
+      byId[id];
+  final byId = <String, AppAnnouncement>{};
+
+  @override
   Future<void> markDismissed(String id) async => dismissed.add(id);
 }
+
+AppAnnouncement _withVersion({
+  String id = 'v1',
+  String? min,
+  String action = 'none',
+  String? actionId,
+  String? buttonLabel,
+}) =>
+    AppAnnouncement(
+      id: id,
+      title: 'Schon Vorsätze für 2027?',
+      message: 'Starte jetzt einen Bibelleseplan.',
+      imageUrl: null,
+      translations: const {},
+      startsAt: DateTime.now().subtract(const Duration(hours: 1)),
+      endsAt: DateTime.now().add(const Duration(days: 1)),
+      dismissible: true,
+      showOnce: true,
+      actionType: action,
+      actionId: actionId,
+      buttonLabel: buttonLabel,
+      minAppVersion: min,
+    );
 
 AppAnnouncement _announcement({bool dismissible = true}) => AppAnnouncement(
       id: 'a1',
@@ -53,6 +82,14 @@ Future<void> _pump(WidgetTester tester, _FakeRepository repo) async {
 
 void main() {
   setUp(() async {
+    PackageInfo.setMockInitialValues(
+      appName: 'Jugendkompass',
+      packageName: 'io.stephanus.jugendkompass',
+      version: '2.3.19',
+      buildNumber: '83',
+      buildSignature: '',
+    );
+    AnnouncementRepository.resetVersionCache();
     SharedPreferences.setMockInitialValues({});
     await UserPreferencesService.instance.init();
   });
@@ -89,5 +126,57 @@ void main() {
     expect(find.text('Neue Ausgabe ist da!'), findsOneWidget);
     expect(find.text('Verstanden'), findsNothing);
     expect(find.byIcon(Icons.close), findsNothing);
+  });
+
+  test('minimum version decides the variant', () {
+    final a = _withVersion(min: '2.3.19');
+    expect(a.isOutdatedFor('2.3.18'), isTrue);
+    expect(a.isOutdatedFor('2.3.19'), isFalse);
+    expect(a.isOutdatedFor('2.4.0'), isFalse);
+    expect(_withVersion().isOutdatedFor('1.0.0'), isFalse);
+  });
+
+  testWidgets('older app sees the update window', (tester) async {
+    final repo = _FakeRepository(_withVersion(min: '2.4.0', action: 'bible_plan'));
+    await _pump(tester, repo);
+
+    expect(find.text('Update verfügbar'), findsOneWidget);
+    expect(find.text('Jetzt updaten'), findsOneWidget);
+    expect(find.text('Später'), findsOneWidget);
+    expect(find.text('Schon Vorsätze für 2027?'), findsNothing);
+
+    await tester.tap(find.text('Später'));
+    await tester.pumpAndSettle();
+    expect(find.text('Update verfügbar'), findsNothing);
+    expect(repo.dismissed, ['v1']);
+  });
+
+  testWidgets('current app sees the window with a button to the target', (tester) async {
+    final repo = _FakeRepository(
+        _withVersion(min: '2.3.19', action: 'bible_plan', buttonLabel: 'Plan auswählen'));
+    await _pump(tester, repo);
+
+    expect(find.text('Schon Vorsätze für 2027?'), findsOneWidget);
+    expect(find.text('Plan auswählen'), findsOneWidget);
+    expect(find.text('Später'), findsOneWidget);
+    expect(find.text('Update verfügbar'), findsNothing);
+  });
+
+  testWidgets('tapped push shows its announcement, also when already dismissed', (tester) async {
+    final repo = _FakeRepository(null)..byId['p1'] = _withVersion(id: 'p1', action: 'url', actionId: 'https://example.org');
+    await _pump(tester, repo);
+    expect(find.text('Schon Vorsätze für 2027?'), findsNothing);
+
+    AnnouncementOverlay.present('p1');
+    await tester.pumpAndSettle();
+    expect(find.text('Schon Vorsätze für 2027?'), findsOneWidget);
+    expect(find.text('Jetzt ansehen'), findsOneWidget);
+
+    AnnouncementOverlay.present('p1', update: true);
+    await tester.tap(find.text('Später'));
+    await tester.pumpAndSettle();
+    AnnouncementOverlay.present('p1', update: true);
+    await tester.pumpAndSettle();
+    expect(find.text('Update verfügbar'), findsOneWidget);
   });
 }

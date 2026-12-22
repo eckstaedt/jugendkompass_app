@@ -205,6 +205,7 @@ class _AppState extends ConsumerState<App> {
           // Blocks the whole app while a newer store version exists.
           child: ForceUpdateGate(
             child: AnnouncementOverlay(
+              navigatorKey: _navigatorKey,
               child: _MiniPlayerScaffold(
                 routeObserver: _routeObserver,
                 navigatorKey: _navigatorKey,
