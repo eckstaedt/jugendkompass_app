@@ -4,3 +4,6 @@ verify_jwt = true
 
 [functions.notify-new-subscription]
 verify_jwt = false
+
+[functions.reply-feedback]
+verify_jwt = true
