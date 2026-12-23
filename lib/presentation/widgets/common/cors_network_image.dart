@@ -33,18 +33,23 @@ class CorsNetworkImage extends StatelessWidget {
       valueListenable: ImageLocalizer.instance.map,
       builder: (context, map, _) => LayoutBuilder(
         builder: (context, constraints) {
-          final shown =
-              width ??
-              (constraints.hasBoundedWidth
-                  ? constraints.maxWidth
-                  : MediaQuery.sizeOf(context).width);
+          // `width: double.infinity` (detail screens) means "as wide as
+          // possible": use the real space then. Rounding infinity throws, and
+          // in release builds that shows a grey box instead of the image.
+          final w = width;
+          final shown = w != null && w.isFinite
+              ? w
+              : (constraints.hasBoundedWidth
+                    ? constraints.maxWidth
+                    : MediaQuery.sizeOf(context).width);
           final dpr = MediaQuery.devicePixelRatioOf(context);
           final url = AppImageCache.sized(
             map[imageUrl] ?? imageUrl,
             shown,
             devicePixelRatio: dpr,
           );
-          return _build(context, url, (shown * dpr).round());
+          final px = shown * dpr;
+          return _build(context, url, px.isFinite ? px.round() : 0);
         },
       ),
     );
