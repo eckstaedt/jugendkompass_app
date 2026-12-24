@@ -3,7 +3,6 @@ import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:video_player/video_player.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/domain/providers/post_view_count_provider.dart';
 import 'package:jugendkompass_app/domain/providers/video_provider.dart';
@@ -135,7 +134,6 @@ class VideoCard extends ConsumerStatefulWidget {
 }
 
 class _VideoCardState extends ConsumerState<VideoCard> {
-  VideoPlayerController? _videoPlayerController;
   int _duration = 0;
 
   @override
@@ -144,37 +142,12 @@ class _VideoCardState extends ConsumerState<VideoCard> {
     _loadDuration();
   }
 
-  Future<void> _loadDuration() async {
-    if (widget.video.duration != null && widget.video.duration! > 0) {
-      if (mounted) {
-        setState(() => _duration = widget.video.duration!);
-      }
-      return;
-    }
-
-    try {
-      _videoPlayerController = VideoPlayerController.networkUrl(
-        Uri.parse(widget.video.url),
-      );
-      await _videoPlayerController!.initialize();
-      final durationMs = _videoPlayerController!.value.duration.inSeconds;
-      
-      if (mounted) {
-        setState(() => _duration = durationMs);
-      }
-      
-      await _videoPlayerController?.dispose();
-      _videoPlayerController = null;
-    } catch (e) {
-      // Dauer konnte nicht geladen werden
-      _videoPlayerController = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    _videoPlayerController?.dispose();
-    super.dispose();
+  // Dauer nur aus der Datenbank. Früher öffnete jede Karte einen eigenen
+  // Videoplayer, um sie aus der Datei zu lesen: bei 100–450 MB großen Videos
+  // blockierte das den Server, und das angetippte Video lud nicht mehr.
+  void _loadDuration() {
+    final d = widget.video.duration as int?;
+    if (d != null && d > 0) _duration = d;
   }
 
   String _formatViewCount(int count) {
