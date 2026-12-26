@@ -88,7 +88,7 @@ class BiblePlanReminderService {
       result.add((
         id: firstId + i,
         at: at,
-        title: bpText(plan.titleKey),
+        title: plan.title,
         body: bpText('bp_push_body', {'day': day, 'total': plan.totalDays, 'reading': reading}),
       ));
     }

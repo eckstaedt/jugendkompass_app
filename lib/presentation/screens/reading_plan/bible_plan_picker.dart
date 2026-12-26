@@ -6,12 +6,46 @@ import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/localization/bible_plan_translations.dart';
 import 'package:jugendkompass_app/core/services/bible_plan_reminder_service.dart';
 import 'package:jugendkompass_app/data/services/bible_plan_catalog.dart';
+import 'package:jugendkompass_app/data/services/custom_bible_plan_service.dart';
 import 'package:jugendkompass_app/domain/providers/bible_reading_plan_provider.dart';
 import 'package:jugendkompass_app/domain/providers/language_provider.dart';
+import 'package:jugendkompass_app/presentation/screens/reading_plan/bible_plan_builder.dart';
 
 /// "4 Kapitel pro Tag" / "1 Kapitel pro Tag".
 String bpPerDay(BiblePlan p) =>
     p.chaptersPerDay == 1 ? bpText('bp_per_day_one') : bpText('bp_per_day', {'n': p.chaptersPerDay});
+
+/// "14 Tage" / "1 Tag".
+String bpDays(int n) => n == 1 ? bpText('bp_day_one') : bpText('bp_days', {'n': n});
+
+/// Starts or continues a plan and sets up its reminders.
+Future<void> startBiblePlan(WidgetRef ref, String planId, {bool restart = false}) async {
+  await ref.read(biblePlanProvider.notifier).activate(planId, restart: restart);
+  if (BiblePlanReminderService.instance.enabled) {
+    await BiblePlanReminderService.instance.requestPermission();
+    await BiblePlanReminderService.instance.reschedule();
+  }
+}
+
+/// Lets the user put together an own plan and starts it. true = started.
+Future<bool> createBiblePlan(BuildContext context, WidgetRef ref) async {
+  final spec = await openBiblePlanBuilder(context);
+  if (spec == null || !context.mounted) return false;
+  await ref.read(biblePlanProvider.notifier).saveCustom(spec);
+  if (!context.mounted) return false;
+  await startBiblePlan(ref, spec.id);
+  return true;
+}
+
+/// Changes an own plan; what was read stays ticked. true = saved.
+Future<bool> editBiblePlan(BuildContext context, WidgetRef ref, String planId) async {
+  final old = CustomBiblePlanService.instance.specOf(planId);
+  if (old == null) return false;
+  final spec = await openBiblePlanBuilder(context, edit: old);
+  if (spec == null || !context.mounted) return false;
+  await ref.read(biblePlanProvider.notifier).saveCustom(spec);
+  return true;
+}
 
 /// All plans: filter chips, a featured plan and grouped lists.
 class BiblePlanPicker extends ConsumerStatefulWidget {
@@ -41,7 +75,13 @@ class _BiblePlanPickerState extends ConsumerState<BiblePlanPicker> {
     final theme = Theme.of(context);
     final muted = _muted(context);
     final featured = _featured;
-    final groups = _filter == null ? BiblePlanGroup.values : [_filter!];
+    final own = CustomBiblePlanService.instance.plans;
+    final available = [
+      for (final g in BiblePlanGroup.values)
+        if (g != BiblePlanGroup.custom || own.isNotEmpty) g,
+    ];
+    if (!available.contains(_filter)) _filter = null;
+    final groups = _filter == null ? available : [_filter!];
 
     return ListView(
       padding: EdgeInsets.fromLTRB(0, 4, 0, MediaQuery.paddingOf(context).bottom + 24),
@@ -63,7 +103,7 @@ class _BiblePlanPickerState extends ConsumerState<BiblePlanPicker> {
                 selected: _filter == null,
                 onTap: () => setState(() => _filter = null),
               ),
-              for (final g in BiblePlanGroup.values)
+              for (final g in available)
                 _FilterChip(
                   label: bpText('bp_group_${g.name}'),
                   selected: _filter == g,
@@ -72,8 +112,13 @@ class _BiblePlanPickerState extends ConsumerState<BiblePlanPicker> {
             ],
           ),
         ),
+        const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: DesignTokens.paddingHorizontal),
+          child: _CreateCard(onTap: _create),
+        ),
         if (_filter == null) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: DesignTokens.paddingHorizontal),
             child: _FeaturedCard(
@@ -97,7 +142,9 @@ class _BiblePlanPickerState extends ConsumerState<BiblePlanPicker> {
             padding: const EdgeInsets.symmetric(horizontal: DesignTokens.paddingHorizontal),
             child: _GroupCard(
               children: [
-                for (final plan in BiblePlanCatalog.plans.where((p) => p.group == group))
+                for (final plan in group == BiblePlanGroup.custom
+                    ? own
+                    : BiblePlanCatalog.plans.where((p) => p.group == group))
                   _PlanRow(plan: plan, active: plan.id == activeId, onTap: () => _openDetails(plan)),
               ],
             ),
@@ -105,6 +152,11 @@ class _BiblePlanPickerState extends ConsumerState<BiblePlanPicker> {
         ],
       ],
     );
+  }
+
+  Future<void> _create() async {
+    HapticFeedback.selectionClick();
+    if (await createBiblePlan(context, ref) && mounted) widget.onPicked?.call();
   }
 
   Future<void> _openDetails(BiblePlan plan) async {
@@ -117,32 +169,43 @@ class _BiblePlanPickerState extends ConsumerState<BiblePlanPicker> {
       builder: (_) => _PlanDetails(plan: plan),
     );
     if (action == null || !mounted) return;
+    if (action == 'edit') {
+      if (await editBiblePlan(context, ref, plan.id) && mounted) setState(() {});
+      return;
+    }
+    if (action == 'delete') {
+      final ok = await _confirm(context, title: bpText('bp_custom_delete'), text: bpText('bp_custom_delete_confirm'), yes: bpText('bp_custom_delete_yes'));
+      if (!ok || !mounted) return;
+      await ref.read(biblePlanProvider.notifier).deleteCustom(plan.id);
+      if (mounted) setState(() {});
+      return;
+    }
     if (action == 'restart' && biblePlanEverStarted(plan)) {
       final ok = await confirmBiblePlanRestart(context);
       if (!ok) return;
     }
-    await ref.read(biblePlanProvider.notifier).activate(plan.id, restart: action == 'restart');
-    if (BiblePlanReminderService.instance.enabled) {
-      await BiblePlanReminderService.instance.requestPermission();
-      await BiblePlanReminderService.instance.reschedule();
-    }
+    if (!mounted) return;
+    await startBiblePlan(ref, plan.id, restart: action == 'restart');
     widget.onPicked?.call();
   }
 }
 
 /// "Neu beginnen?" dialog. true = confirmed.
-Future<bool> confirmBiblePlanRestart(BuildContext context) async {
+Future<bool> confirmBiblePlanRestart(BuildContext context) =>
+    _confirm(context, title: bpText('bp_restart'), text: bpText('bp_restart_confirm'), yes: bpText('bp_restart'));
+
+Future<bool> _confirm(BuildContext context, {required String title, required String text, required String yes}) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(bpText('bp_restart')),
-      content: Text(bpText('bp_restart_confirm')),
+      title: Text(title),
+      content: Text(text),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: Text(bpText('bp_cancel'))),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: DesignTokens.primaryRed),
           onPressed: () => Navigator.pop(context, true),
-          child: Text(bpText('bp_restart')),
+          child: Text(yes),
         ),
       ],
     ),
@@ -194,6 +257,60 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
+/// Pencil card: put together an own plan.
+class _CreateCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _CreateCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = theme.brightness == Brightness.dark ? DesignTokens.primaryRedOnDark : DesignTokens.primaryRed;
+    return Material(
+      color: _card(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
+        side: BorderSide(color: accent.withValues(alpha: 0.45), width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(color: DesignTokens.primaryRed, shape: BoxShape.circle),
+                child: const Icon(Icons.edit_rounded, size: 20, color: Colors.white),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      bpText('bp_custom_create'),
+                      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      bpText('bp_custom_create_sub'),
+                      style: theme.textTheme.bodySmall?.copyWith(color: _muted(context)),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: _muted(context)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _FeaturedCard extends StatelessWidget {
   final BiblePlan plan;
   final String label;
@@ -231,7 +348,7 @@ class _FeaturedCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    bpText(plan.titleKey),
+                    plan.title,
                     style: AppFonts.uiStyle(
                       textStyle: theme.textTheme.titleLarge?.copyWith(
                         color: Colors.white,
@@ -243,13 +360,13 @@ class _FeaturedCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(right: 60),
                     child: Text(
-                      bpText(plan.descriptionKey),
+                      plan.description,
                       style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.9)),
                     ),
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    '${bpText('bp_days', {'n': plan.totalDays})} · ${bpPerDay(plan)}',
+                    '${bpDays(plan.totalDays)} · ${bpPerDay(plan)}',
                     style: theme.textTheme.labelMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                   ),
                 ],
@@ -317,7 +434,7 @@ class _PlanRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    bpText(plan.titleKey),
+                    plan.title,
                     style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 2),
@@ -326,7 +443,7 @@ class _PlanRow extends StatelessWidget {
                         ? '${bpText('bp_active')} · ${bpText('bp_percent_read', {'p': (progress * 100).round()})}'
                         : started
                             ? bpText('bp_started_percent', {'p': (progress * 100).round()})
-                            : '${bpText('bp_days', {'n': plan.totalDays})} · ${bpPerDay(plan)}',
+                            : '${bpDays(plan.totalDays)} · ${bpPerDay(plan)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: active ? DesignTokens.primaryRed : muted,
                       fontWeight: active ? FontWeight.w600 : null,
@@ -401,7 +518,7 @@ class _PlanDetails extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
-                    bpText(plan.titleKey),
+                    plan.title,
                     style: AppFonts.uiStyle(
                       textStyle: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                     ),
@@ -410,7 +527,7 @@ class _PlanDetails extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            Text(bpText(plan.descriptionKey), style: theme.textTheme.bodyMedium?.copyWith(height: 1.45)),
+            Text(plan.description, style: theme.textTheme.bodyMedium?.copyWith(height: 1.45)),
             const SizedBox(height: 18),
             Container(
               padding: const EdgeInsets.symmetric(vertical: 14),
@@ -478,6 +595,23 @@ class _PlanDetails extends StatelessWidget {
                   onPressed: () => Navigator.pop(context, 'restart'),
                   child: Text(bpText('bp_restart'), style: TextStyle(color: muted)),
                 ),
+              ),
+            if (plan.group == BiblePlanGroup.custom)
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => Navigator.pop(context, 'edit'),
+                    icon: Icon(Icons.edit_outlined, size: 18, color: muted),
+                    label: Text(bpText('bp_custom_edit'), style: TextStyle(color: muted)),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => Navigator.pop(context, 'delete'),
+                    icon: Icon(Icons.delete_outline_rounded, size: 18, color: muted),
+                    label: Text(bpText('bp_custom_delete'), style: TextStyle(color: muted)),
+                  ),
+                ],
               ),
           ],
         ),

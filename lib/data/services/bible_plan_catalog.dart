@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:jugendkompass_app/core/localization/bible_plan_translations.dart';
 import 'package:jugendkompass_app/data/models/bible_reading_plan_model.dart';
+import 'package:jugendkompass_app/data/services/custom_bible_plan_service.dart';
 
-/// Group of plans in the picker.
-enum BiblePlanGroup { wholeBible, newTestament, books, seasons }
+/// Group of plans in the picker ([custom] = put together by the user).
+enum BiblePlanGroup { custom, wholeBible, newTestament, books, seasons }
 
 /// One selectable Bible reading plan.
 ///
@@ -17,6 +19,10 @@ class BiblePlan {
   /// current year when started inside the plan's span, so day = date.
   final ({int month, int day})? fixedStart;
 
+  /// Texts of the user's own plans (built-in plans use the keys below).
+  final String Function()? customTitle;
+  final String Function()? customDescription;
+
   final List<BibleReadingDay> Function() _build;
   List<BibleReadingDay>? _days;
 
@@ -26,6 +32,8 @@ class BiblePlan {
     required this.icon,
     required List<BibleReadingDay> Function() build,
     this.fixedStart,
+    this.customTitle,
+    this.customDescription,
   }) : _build = build;
 
   /// All days of the plan (built once).
@@ -40,6 +48,10 @@ class BiblePlan {
 
   String get titleKey => 'bp_${id}_title';
   String get descriptionKey => 'bp_${id}_desc';
+
+  /// Title and description in the current app language.
+  String get title => customTitle?.call() ?? bpText(titleKey);
+  String get description => customDescription?.call() ?? bpText(descriptionKey);
 }
 
 /// Book of the Bible with its chapter count (German name = identifier).
@@ -98,12 +110,12 @@ class BiblePlanCatalog {
     BiblePlan(
       id: 'bible_year', // = the former "Bibel in 365 Tagen" (keeps its progress)
       group: BiblePlanGroup.wholeBible, icon: Icons.menu_book_rounded,
-      build: () => _spread(_all(), 365),
+      build: () => spread(_all(), 365),
     ),
     BiblePlan(
       id: 'bible_chrono',
       group: BiblePlanGroup.wholeBible, icon: Icons.timeline_rounded,
-      build: () => _spread(_flatten(_chronological), 365),
+      build: () => spread(_flatten(_chronological), 365),
     ),
     BiblePlan(
       id: 'bible_mixed',
@@ -113,33 +125,33 @@ class BiblePlanCatalog {
     BiblePlan(
       id: 'bible_2years',
       group: BiblePlanGroup.wholeBible, icon: Icons.hourglass_bottom_rounded,
-      build: () => _spread(_all(), 730),
+      build: () => spread(_all(), 730),
     ),
     BiblePlan(
       id: 'ot_year',
       group: BiblePlanGroup.wholeBible, icon: Icons.landscape_rounded,
-      build: () => _spread(_range(0, _ntStart), 365),
+      build: () => spread(_range(0, _ntStart), 365),
     ),
     // ── Neues Testament ──
     BiblePlan(
       id: 'nt_260',
       group: BiblePlanGroup.newTestament, icon: Icons.auto_stories_rounded,
-      build: () => _spread(_range(_ntStart, books.length), 260),
+      build: () => spread(_range(_ntStart, books.length), 260),
     ),
     BiblePlan(
       id: 'nt_90',
       group: BiblePlanGroup.newTestament, icon: Icons.bolt_rounded,
-      build: () => _spread(_range(_ntStart, books.length), 90),
+      build: () => spread(_range(_ntStart, books.length), 90),
     ),
     BiblePlan(
       id: 'gospels',
       group: BiblePlanGroup.newTestament, icon: Icons.favorite_rounded,
-      build: () => _spread(_books(['Matthäus', 'Markus', 'Lukas', 'Johannes']), 89),
+      build: () => spread(_books(['Matthäus', 'Markus', 'Lukas', 'Johannes']), 89),
     ),
     BiblePlan(
       id: 'paul',
       group: BiblePlanGroup.newTestament, icon: Icons.mail_rounded,
-      build: () => _spread(
+      build: () => spread(
         _books(['Römer', '1. Korinther', '2. Korinther', 'Galater', 'Epheser', 'Philipper',
             'Kolosser', '1. Thessalonicher', '2. Thessalonicher', '1. Timotheus',
             '2. Timotheus', 'Titus', 'Philemon']),
@@ -149,60 +161,60 @@ class BiblePlanCatalog {
     BiblePlan(
       id: 'acts',
       group: BiblePlanGroup.newTestament, icon: Icons.local_fire_department_rounded,
-      build: () => _spread(_books(['Apostelgeschichte']), 28),
+      build: () => spread(_books(['Apostelgeschichte']), 28),
     ),
     // ── Einzelne Bücher ──
     BiblePlan(
       id: 'john',
       group: BiblePlanGroup.books, icon: Icons.wb_sunny_rounded,
-      build: () => _spread(_books(['Johannes']), 21),
+      build: () => spread(_books(['Johannes']), 21),
     ),
     BiblePlan(
       id: 'mark',
       group: BiblePlanGroup.books, icon: Icons.directions_run_rounded,
-      build: () => _spread(_books(['Markus']), 16),
+      build: () => spread(_books(['Markus']), 16),
     ),
     BiblePlan(
       id: 'romans',
       group: BiblePlanGroup.books, icon: Icons.balance_rounded,
-      build: () => _spread(_books(['Römer']), 16),
+      build: () => spread(_books(['Römer']), 16),
     ),
     BiblePlan(
       id: 'genesis',
       group: BiblePlanGroup.books, icon: Icons.public_rounded,
-      build: () => _spread(_books(['1. Mose']), 50),
+      build: () => spread(_books(['1. Mose']), 50),
     ),
     BiblePlan(
       id: 'psalms',
       group: BiblePlanGroup.books, icon: Icons.music_note_rounded,
-      build: () => _spread(_books(['Psalm']), 150),
+      build: () => spread(_books(['Psalm']), 150),
     ),
     BiblePlan(
       id: 'proverbs',
       group: BiblePlanGroup.books, icon: Icons.lightbulb_rounded,
-      build: () => _spread(_books(['Sprüche']), 31),
+      build: () => spread(_books(['Sprüche']), 31),
     ),
     BiblePlan(
       id: 'wisdom',
       group: BiblePlanGroup.books, icon: Icons.spa_rounded,
-      build: () => _spread(_books(['Hiob', 'Psalm', 'Sprüche', 'Prediger', 'Hoheslied']), 120),
+      build: () => spread(_books(['Hiob', 'Psalm', 'Sprüche', 'Prediger', 'Hoheslied']), 120),
     ),
     BiblePlan(
       id: 'prophets',
       group: BiblePlanGroup.books, icon: Icons.campaign_rounded,
-      build: () => _spread(_range(22, _ntStart), 125),
+      build: () => spread(_range(22, _ntStart), 125),
     ),
     // ── Feste & Zeiten ──
     BiblePlan(
       id: 'advent',
       group: BiblePlanGroup.seasons, icon: Icons.star_rounded,
       fixedStart: (month: 12, day: 1),
-      build: () => _spread(_books(['Lukas']), 24),
+      build: () => spread(_books(['Lukas']), 24),
     ),
     BiblePlan(
       id: 'easter',
       group: BiblePlanGroup.seasons, icon: Icons.wb_twilight_rounded,
-      build: () => _spread(
+      build: () => spread(
         _flatten(const [
           ('Matthäus', 26, 28), ('Markus', 14, 16), ('Lukas', 22, 24), ('Johannes', 13, 21),
         ]),
@@ -211,11 +223,13 @@ class BiblePlanCatalog {
     ),
   ];
 
+  /// Built-in or own plan.
   static BiblePlan? byId(String? id) {
     for (final p in plans) {
       if (p.id == id) return p;
     }
-    return null;
+    if (id == null || !id.startsWith(CustomBiblePlan.idPrefix)) return null;
+    return CustomBiblePlanService.instance.byId(id);
   }
 
   // ── Builders ──────────────────────────────────────────────────────────────
@@ -239,7 +253,7 @@ class BiblePlanCatalog {
 
   /// Distributes [chapters] evenly over [days] (cumulative rounding: no gaps,
   /// no repeats, every day gets at least one chapter if there are enough).
-  static List<BibleReadingDay> _spread(List<BibleReadingChapter> chapters, int days) {
+  static List<BibleReadingDay> spread(List<BibleReadingChapter> chapters, int days) {
     final result = <BibleReadingDay>[];
     var previous = 0;
     for (var day = 1; day <= days; day++) {
@@ -258,7 +272,7 @@ class BiblePlanCatalog {
     ];
     final poetry = _books(['Psalm', 'Sprüche']);
     final nt = _range(_ntStart, books.length);
-    final a = _spread(ot, days), b = _spread(poetry, days), c = _spread(nt, days);
+    final a = spread(ot, days), b = spread(poetry, days), c = spread(nt, days);
     return [
       for (var i = 0; i < days; i++)
         BibleReadingDay(

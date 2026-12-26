@@ -225,6 +225,10 @@ class UserPreferencesService {
     await _prefs.setString(key, value);
   }
 
+  Future<void> remove(String key) async {
+    await _prefs.remove(key);
+  }
+
   // Clear all data
   Future<void> clearAll() async {
     await _prefs.clear();

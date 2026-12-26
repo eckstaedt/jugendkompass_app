@@ -6,6 +6,7 @@ import 'package:jugendkompass_app/core/services/bible_plan_reminder_service.dart
 import 'package:jugendkompass_app/data/models/collection_item_model.dart';
 import 'package:jugendkompass_app/data/services/bible_plan_catalog.dart';
 import 'package:jugendkompass_app/data/services/bible_reading_plan_service.dart';
+import 'package:jugendkompass_app/data/services/custom_bible_plan_service.dart';
 import 'package:jugendkompass_app/domain/providers/collection_provider.dart';
 
 /// Active plan and its checked chapters.
@@ -52,6 +53,17 @@ class BiblePlanController extends StateNotifier<BiblePlanState> {
 
   Future<void> deactivate() async {
     await _service.deactivate();
+    _reload();
+  }
+
+  /// Saves an own plan (new or changed) without starting it.
+  Future<void> saveCustom(CustomBiblePlan spec) async {
+    await _service.saveCustom(spec);
+    _reload();
+  }
+
+  Future<void> deleteCustom(String planId) async {
+    await _service.deleteCustom(planId);
     _reload();
   }
 

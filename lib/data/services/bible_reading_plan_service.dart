@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:jugendkompass_app/data/services/bible_plan_catalog.dart';
+import 'package:jugendkompass_app/data/services/custom_bible_plan_service.dart';
 import 'package:jugendkompass_app/data/services/user_preferences_service.dart';
 
 /// Local progress of the Bible reading plans (SharedPreferences, no account).
@@ -51,6 +52,38 @@ class BibleReadingPlanService {
   Future<void> deactivate() async {
     await _prefs.setString(_keyActive, '');
     await _prefs.setBool(_legacyStarted, false);
+  }
+
+  /// Saves an own plan. When an existing one changes, chapters already read
+  /// stay ticked on their new days.
+  Future<void> saveCustom(CustomBiblePlan spec) async {
+    final old = CustomBiblePlanService.instance.byId(spec.id);
+    final read = <(String, int)>{};
+    if (old != null) {
+      final ticks = checked(spec.id);
+      for (final d in old.days) {
+        for (final i in ticks[d.dayNumber] ?? const <int>{}) {
+          if (i < d.chapters.length) read.add((d.chapters[i].book, d.chapters[i].chapter));
+        }
+      }
+    }
+    await CustomBiblePlanService.instance.save(spec);
+    if (old == null) return;
+    await _save(spec.id, {
+      for (final d in CustomBiblePlanService.instance.byId(spec.id)!.days)
+        d.dayNumber: {
+          for (var i = 0; i < d.chapters.length; i++)
+            if (read.contains((d.chapters[i].book, d.chapters[i].chapter))) i,
+        },
+    });
+  }
+
+  /// Deletes an own plan with its progress.
+  Future<void> deleteCustom(String planId) async {
+    if (activePlanId() == planId) await deactivate();
+    await CustomBiblePlanService.instance.delete(planId);
+    await _prefs.remove(_startKey(planId));
+    await _prefs.remove(_checkedKey(planId));
   }
 
   static DateTime _today() {

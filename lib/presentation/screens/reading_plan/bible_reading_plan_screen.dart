@@ -68,17 +68,24 @@ class _BibleReadingPlanScreenState extends ConsumerState<BibleReadingPlanScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(plan == null ? bpText('bp_title') : bpText(plan.titleKey)),
+        title: Text(plan == null ? bpText('bp_title') : plan.title),
         centerTitle: true,
-        actions: plan == null
-            ? null
-            : [
-                IconButton(
-                  tooltip: bpText('bp_settings'),
-                  icon: const Icon(Icons.tune_rounded),
-                  onPressed: () => _settings(context, plan),
-                ),
-              ],
+        actions: [
+          IconButton(
+            tooltip: bpText('bp_custom_create'),
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () async {
+              HapticFeedback.selectionClick();
+              if (await createBiblePlan(context, ref) && mounted) setState(() => _viewedDay = null);
+            },
+          ),
+          if (plan != null)
+            IconButton(
+              tooltip: bpText('bp_settings'),
+              icon: const Icon(Icons.tune_rounded),
+              onPressed: () => _settings(context, plan),
+            ),
+        ],
       ),
       body: plan == null
           ? BiblePlanPicker(onPicked: () => setState(() => _viewedDay = null))
@@ -97,7 +104,7 @@ class _BibleReadingPlanScreenState extends ConsumerState<BibleReadingPlanScreen>
       showDragHandle: true,
       useSafeArea: true,
       isScrollControlled: true,
-      builder: (_) => const _SettingsSheet(),
+      builder: (_) => _SettingsSheet(ownPlan: plan.group == BiblePlanGroup.custom),
     );
     if (!mounted) return;
     setState(() {});
@@ -110,6 +117,8 @@ class _BibleReadingPlanScreenState extends ConsumerState<BibleReadingPlanScreen>
         ),
       ));
       if (mounted) setState(() => _viewedDay = null);
+    } else if (action == 'edit') {
+      if (await editBiblePlan(this.context, ref, plan.id) && mounted) setState(() => _viewedDay = null);
     } else if (action == 'restart') {
       if (!await confirmBiblePlanRestart(this.context)) return;
       await ref.read(biblePlanProvider.notifier).activate(plan.id, restart: true);
@@ -803,7 +812,9 @@ class _ChapterTile extends StatelessWidget {
 /// Plan settings: reminder, Bible translation, switch plan, restart.
 /// Pops 'switch' or 'restart' when one of those was chosen.
 class _SettingsSheet extends ConsumerStatefulWidget {
-  const _SettingsSheet();
+  /// The active plan was made by the user (can be edited).
+  final bool ownPlan;
+  const _SettingsSheet({required this.ownPlan});
 
   @override
   ConsumerState<_SettingsSheet> createState() => _SettingsSheetState();
@@ -869,6 +880,13 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
                 },
               ),
             section(bpText('bp_title')),
+            if (widget.ownPlan)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(bpText('bp_custom_edit')),
+                onTap: () => Navigator.pop(context, 'edit'),
+              ),
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               leading: const Icon(Icons.restart_alt_rounded),
