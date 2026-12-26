@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
 import 'dart:async';
 
@@ -46,7 +47,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _onNameChanged(String value) {
     setState(() {
-      _isValid = value.trim().length >= 2;
+      _isValid = UserNameNotifier.isValid(value);
     });
   }
 
@@ -56,9 +57,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final name = _nameController.text.trim();
 
     // Save name to local storage
-    await UserPreferencesService.instance.setUserName(name);
+    await ref.read(userNameProvider.notifier).update(name);
     await UserPreferencesService.instance.setOnboardingComplete();
-    unawaited(DeviceRegistrationService.instance.updateUserName(name));
 
     if (!mounted) return;
 
@@ -78,64 +78,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _showNotificationPermissionDialog() async {
-    final theme = Theme.of(context);
-    final brightness = theme.brightness;
     final translate = ref.read(stringTranslatorProvider);
-
-    await showDialog<void>(
-      context: context,
+    final allowed = await showAppConfirm(
+      context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        backgroundColor: DesignTokens.getCardBackground(brightness),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
-        ),
-        title: Row(
-          children: [
-            Icon(Icons.notifications_outlined, color: DesignTokens.primaryRed),
-            const SizedBox(width: 12),
-            Text(
-              translate('Benachrichtigungen'),
-              style: AppFonts.uiStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          translate('Damit du täglich deinen Bibelvers und Infos über neue Beiträge erhältst, benötigen wir deine Erlaubnis für Benachrichtigungen.'),
-          style: AppFonts.uiStyle(
-            fontSize: 15,
-            color: DesignTokens.getTextSecondary(brightness),
-            height: 1.5,
-          ),
-        ),
-        actions: [
-          // Yes/No always side by side (AlertDialog stacks them when narrow)
-          Row(children: [
-            Expanded(child: TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(
-              translate('Überspringen'),
-              style: TextStyle(color: DesignTokens.getTextSecondary(brightness)),
-            ),
-          )),
-            const SizedBox(width: 12),
-            Expanded(child: FilledButton(
-            onPressed: () async {
-              Navigator.of(context).pop();
-              await _requestNotificationPermission();
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: DesignTokens.primaryRed,
-            ),
-            child: Text(translate('Erlauben')),
-          )),
-          ]),
-        ],
-      ),
+      icon: Icons.notifications_active_rounded,
+      title: translate('Benachrichtigungen'),
+      message: translate('Damit du täglich deinen Bibelvers und Infos über neue Beiträge erhältst, benötigen wir deine Erlaubnis für Benachrichtigungen.'),
+      confirmLabel: translate('Erlauben'),
+      cancelLabel: translate('Überspringen'),
     );
+    if (allowed) {
+      await _requestNotificationPermission();
+    } else {
+      // A clear no: Android 12 and older allow notifications by default.
+      await UserPreferencesService.instance.setNotificationsEnabled(false);
+    }
   }
 
   Future<void> _requestNotificationPermission() async {

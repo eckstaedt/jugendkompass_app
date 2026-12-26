@@ -50,6 +50,47 @@ void _markAudioAsListened(AudioModel audio) {
   );
 }
 
+/// Shows the state of the audio service (queue, position, current audio).
+void _syncAudioState(WidgetRef ref, AudioService service) {
+  ref.read(audioQueueProvider.notifier).state = List<AudioModel>.from(service.queue);
+  ref.read(currentQueueIndexProvider.notifier).state = service.currentQueueIndex;
+  ref.read(currentAudioProvider.notifier).state = service.currentAudio;
+  currentAudioNotifier.value = service.currentAudio;
+}
+
+/// Adds [audio] to the queue; starts it when nothing is playing. The future
+/// ends only after playback in that case, so do not wait for it before
+/// showing a message.
+Future<void> enqueueAudio(WidgetRef ref, AudioModel audio) {
+  final service = ref.read(audioServiceProvider);
+  final added = service.addToQueue(audio);
+  _syncAudioState(ref, service);
+  return added;
+}
+
+/// Removes one entry of the queue.
+void removeQueuedAudio(WidgetRef ref, int index) {
+  final service = ref.read(audioServiceProvider)..removeFromQueue(index);
+  _syncAudioState(ref, service);
+}
+
+/// Empties the queue, the current audio goes on.
+Future<void> clearUpcomingAudios(WidgetRef ref) {
+  final service = ref.read(audioServiceProvider);
+  final done = service.clearUpcoming();
+  _syncAudioState(ref, service);
+  return done;
+}
+
+/// Stops playback and closes the mini player.
+Future<void> closeAudio(WidgetRef ref) async {
+  final service = ref.read(audioServiceProvider);
+  final stopped = service.stop();
+  service.clearQueue();
+  _syncAudioState(ref, service);
+  await stopped;
+}
+
 final mediaNotificationServiceProvider = Provider<MediaNotificationService>((ref) {
   return MediaNotificationService();
 });

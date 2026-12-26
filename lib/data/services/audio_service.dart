@@ -212,6 +212,8 @@ class AudioService {
   /// Add an audio to the end of the current playlist.
   Future<void> addToQueue(AudioModel audio) async {
     debugPrint('[AudioService] Adding to queue: ${audio.title}, current queue size: ${_queue.length}');
+    // Nothing is playing: start with it.
+    if (_queue.isEmpty) return setQueue([audio]);
     _queue.add(audio);
     if (_playlist != null) {
       await _playlist!.add(_source(audio));
@@ -262,6 +264,20 @@ class AudioService {
     }
   }
 
+  /// Empties the queue but keeps the audio that is playing.
+  Future<void> clearUpcoming() async {
+    final current = currentAudio;
+    if (current == null) return clearQueue();
+    final playlist = _playlist;
+    final index = _currentIndex, length = _queue.length;
+    _queue = [current];
+    _currentIndex = 0;
+    if (playlist == null) return;
+    if (index + 1 < length) await playlist.removeRange(index + 1, length);
+    if (index > 0) await playlist.removeRange(0, index);
+  }
+
+  /// Forgets everything (use after [stop]).
   void clearQueue() {
     _queue.clear();
     _currentIndex = 0;

@@ -1,3 +1,8 @@
+import 'package:jugendkompass_app/core/localization/app_translations.dart';
+import 'package:jugendkompass_app/core/utils/snackbar_utils.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
+import 'package:jugendkompass_app/domain/providers/read_fresh.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 import 'package:jugendkompass_app/core/localization/localization_extension.dart';
 import 'package:flutter/material.dart';
 import 'dart:ui';
@@ -50,28 +55,18 @@ class CollectionScreen extends ConsumerWidget {
                   itemBuilder: (context) => [
                     PopupMenuItem(
                       child: Text('delete_all'.tr),
-                      onTap: () {
-                        showDialog(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: Text('clear_collection'.tr),
-                            content: Text('clear_collection_confirmation'.tr),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: Text('cancel'.tr),
-                              ),
-                              FilledButton.tonal(
-                                onPressed: () {
-                                  ref.read(collectionServiceProvider).clearAllItems();
-                                  ref.invalidate(collectionProvider);
-                                  Navigator.pop(context);
-                                },
-                                child: Text('delete_action'.tr),
-                              ),
-                            ],
-                          ),
+                      onTap: () async {
+                        final ok = await showAppConfirm(
+                          context,
+                          icon: Icons.delete_outline_rounded,
+                          title: 'clear_collection'.tr,
+                          message: 'clear_collection_confirmation'.tr,
+                          confirmLabel: 'delete_action'.tr,
+                          cancelLabel: 'cancel'.tr,
                         );
+                        if (!ok || !context.mounted) return;
+                        await ref.read(collectionServiceProvider).clearAllItems();
+                        ref.invalidate(collectionProvider);
                       },
                     ),
                   ],
@@ -280,6 +275,17 @@ class CollectionScreen extends ConsumerWidget {
   }
 
   Future<void> _navigateToItem(BuildContext context, WidgetRef ref, CollectionItem item) async {
+    try {
+      final found = await _openItem(context, ref, item);
+      if (!found && context.mounted) SnackBarUtils.showError(context, context.tr('content_not_found'));
+    } catch (e) {
+      debugPrint('[Collection] open failed: $e');
+      if (context.mounted) SnackBarUtils.showError(context, ErrorView.friendly(e));
+    }
+  }
+
+  /// false = the content no longer exists.
+  Future<bool> _openItem(BuildContext context, WidgetRef ref, CollectionItem item) async {
     switch (item.type) {
       case CollectionItemType.video:
         Navigator.push(
@@ -297,8 +303,9 @@ class CollectionScreen extends ConsumerWidget {
         );
         break;
       case CollectionItemType.post:
-        final post = await ref.read(postDetailProvider(item.id).future);
-        if (post != null && context.mounted) {
+        final post = await readFresh(ref, postDetailProvider(item.id));
+        if (post == null) return false;
+        if (context.mounted) {
           Navigator.push(
             context,
             MaterialPageRoute(
@@ -308,8 +315,9 @@ class CollectionScreen extends ConsumerWidget {
         }
         break;
       case CollectionItemType.impulse:
-        final impulse = await ref.read(impulseDetailProvider(item.id).future);
-        if (impulse != null && context.mounted) {
+        final impulse = await readFresh(ref, impulseDetailProvider(item.id));
+        if (impulse == null) return false;
+        if (context.mounted) {
           Navigator.push(
             context,
             MaterialPageRoute(
@@ -319,8 +327,9 @@ class CollectionScreen extends ConsumerWidget {
         }
         break;
       case CollectionItemType.edition:
-        final edition = await ref.read(editionDetailProvider(item.id).future);
-        if (edition != null && context.mounted) {
+        final edition = await readFresh(ref, editionDetailProvider(item.id));
+        if (edition == null) return false;
+        if (context.mounted) {
           Navigator.push(
             context,
             MaterialPageRoute(
@@ -337,8 +346,9 @@ class CollectionScreen extends ConsumerWidget {
         }
         break;
       case CollectionItemType.message:
-        final msg = await ref.read(messageDetailProvider(item.id).future);
-        if (msg != null && context.mounted) {
+        final msg = await readFresh(ref, messageDetailProvider(item.id));
+        if (msg == null) return false;
+        if (context.mounted) {
           Navigator.push(
             context,
             MaterialPageRoute(
@@ -348,6 +358,7 @@ class CollectionScreen extends ConsumerWidget {
         }
         break;
     }
+    return true;
   }
 
   String _getTypeLabel(CollectionItemType type, String Function(String) translate) {

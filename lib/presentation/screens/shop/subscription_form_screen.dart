@@ -28,7 +28,7 @@ class _SubscriptionFormScreenState
   final _streetCtrl = TextEditingController();
   final _postalCodeCtrl = TextEditingController();
   final _cityCtrl = TextEditingController();
-  final _countryCtrl = TextEditingController(text: 'Deutschland');
+  final _countryCtrl = TextEditingController(text: AppTranslations.t('country_germany'));
   final _addressExtraCtrl = TextEditingController();
 
   String _shippingMethod = 'standard'; // 'standard' | 'pickup'
@@ -57,7 +57,7 @@ class _SubscriptionFormScreenState
 
   String? _validateEmail(String? value) {
     if (value == null || value.trim().isEmpty) return context.tr('field_required', {'field': context.tr('email_field')});
-    final emailRegex = RegExp(r'^[\w.+-]+@[\w-]+\.[a-zA-Z]{2,}$');
+    final emailRegex = RegExp(r'^[\w.+-]+@([\w-]+\.)+[a-zA-Z]{2,}$');
     if (!emailRegex.hasMatch(value.trim())) return context.tr('email_invalid');
     return null;
   }
@@ -88,7 +88,7 @@ class _SubscriptionFormScreenState
         // Navigate to success screen, replacing the form in the stack
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const OrderSuccessScreen()),
+          MaterialPageRoute(builder: (_) => OrderSuccessScreen(pickup: _shippingMethod == 'pickup')),
         );
       }
     } catch (e) {
@@ -263,8 +263,11 @@ class _SubscriptionFormScreenState
                   child: TextFormField(
                     controller: _postalCodeCtrl,
                     decoration: inputDecoration.copyWith(labelText: '${context.tr('postal_code')} *'),
-                    keyboardType: TextInputType.number,
-                    validator: (v) => _required(v, 'PLZ'),
+                    // Other countries have letters or a dash (00-950).
+                    keyboardType: AppTranslations.currentLanguage == AppLanguage.de
+                        ? TextInputType.number
+                        : TextInputType.text,
+                    validator: (v) => _required(v, context.tr('postal_code')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -273,7 +276,7 @@ class _SubscriptionFormScreenState
                     controller: _cityCtrl,
                     decoration: inputDecoration.copyWith(labelText: '${context.tr('city')} *'),
                     textCapitalization: TextCapitalization.words,
-                    validator: (v) => _required(v, 'Ort'),
+                    validator: (v) => _required(v, context.tr('city')),
                   ),
                 ),
               ],

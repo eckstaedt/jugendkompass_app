@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/utils/localized_format.dart';
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:flutter/material.dart';
@@ -17,7 +18,6 @@ import 'package:jugendkompass_app/presentation/widgets/common/cors_network_image
 import 'package:jugendkompass_app/presentation/widgets/common/html_inline_image.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/like_button.dart';
 import 'package:jugendkompass_app/presentation/widgets/audio/content_audio_button.dart';
-import 'package:intl/intl.dart';
 
 class MessageDetailScreen extends ConsumerStatefulWidget {
   final MessageModel message;
@@ -43,18 +43,11 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
     });
   }
 
-  String _formatViewCount(int count) {
-    if (count >= 1000000) return '${(count / 1000000).toStringAsFixed(1)}M Aufrufe';
-    if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}k Aufrufe';
-    return '$count Aufrufe';
-  }
-
   @override
   Widget build(BuildContext context) {
     final message = widget.message;
     final theme = Theme.of(context);
     final brightness = theme.brightness;
-    final dateFormat = DateFormat('dd. MMMM yyyy, HH:mm', 'de_DE');
     final textColor = DesignTokens.getTextPrimary(brightness);
     final textSecondary = DesignTokens.getTextSecondary(brightness);
     final isInCollection = ref.watch(collectionProvider).any(
@@ -149,7 +142,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
             Row(
               children: [
                 Text(
-                  dateFormat.format(message.createdAt),
+                  LocalizedFormat.longDateTime(message.createdAt),
                   style: AppFonts.uiStyle(
                     textStyle: theme.textTheme.bodySmall?.copyWith(
                       color: textSecondary,
@@ -163,7 +156,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                       data: (count) => count == 0
                           ? const SizedBox.shrink()
                           : Text(
-                              ' · ${_formatViewCount(count)}',
+                              ' · ${LocalizedFormat.views(count)}',
                               style: AppFonts.uiStyle(
                                 textStyle: theme.textTheme.bodySmall?.copyWith(
                                   color: textSecondary,

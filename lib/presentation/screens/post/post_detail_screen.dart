@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/utils/localized_format.dart';
 import 'package:jugendkompass_app/domain/providers/post_provider.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/swipe_pager.dart';
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
@@ -5,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:jugendkompass_app/data/models/post_model.dart';
-import 'package:jugendkompass_app/data/models/audio_model.dart';
 import 'package:jugendkompass_app/data/models/collection_item_model.dart';
 import 'package:jugendkompass_app/data/models/read_history_item_model.dart';
 import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart' show currentAudioNotifier;
@@ -311,7 +311,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    _formatViewCount(count),
+                                    LocalizedFormat.views(count),
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: theme.colorScheme.onSurfaceVariant,
@@ -485,16 +485,6 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     );
   }
 
-  /// Format a view count for display (e.g. 1200 → "1,2k")
-  String _formatViewCount(int count) {
-    if (count >= 1000000) {
-      return '${(count / 1000000).toStringAsFixed(1)}M Aufrufe';
-    } else if (count >= 1000) {
-      return '${(count / 1000).toStringAsFixed(1)}k Aufrufe';
-    }
-    return '$count Aufrufe';
-  }
-
   /// Calculate reading time from HTML content
   /// Assumes average reading speed of 200 words per minute
   String _calculateReadingTime(String htmlContent) {
@@ -507,14 +497,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     // Calculate reading time (200 words per minute)
     final minutes = (words / 200).ceil();
 
-    // Return formatted string
-    if (minutes < 1) {
-      return '< 1 MIN LESEZEIT';
-    } else if (minutes == 1) {
-      return '1 MIN LESEZEIT';
-    } else {
-      return '$minutes MIN LESEZEIT';
-    }
+    return LocalizedFormat.readingTime(minutes);
   }
 
   /// Play audio for this post
@@ -553,7 +536,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       await audioService.setQueue([enrichedAudio], startIndex: 0);
     } catch (e) {
       if (context.mounted) {
-        SnackBarUtils.showError(context, '${AppTranslations.t('error_playing')}: $e');
+        SnackBarUtils.showError(context, AppTranslations.t('error_playing'));
       }
     }
   }
@@ -583,9 +566,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       );
 
       // Add to queue
-      final audioService = ref.read(audioServiceProvider);
-      audioService.addToQueue(enrichedAudio);
-      ref.read(audioQueueProvider.notifier).state = List<AudioModel>.from(audioService.queue);
+      final added = enqueueAudio(ref, enrichedAudio);
 
       if (context.mounted) {
         SnackBarUtils.show(
@@ -596,9 +577,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           topPosition: false,
         );
       }
+      await added;
     } catch (e) {
       if (context.mounted) {
-        SnackBarUtils.showError(context, '${context.tr('error')}: $e');
+        SnackBarUtils.showError(context, context.tr('error_playing'));
       }
     }
   }

@@ -117,6 +117,8 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
     // Check if user has voted
     final userVoteAsync = ref.watch(userVoteProvider(widget.poll.id));
     final hasVoted = userVoteAsync.value != null;
+    // Voted or over: results instead of voting.
+    final showResults = hasVoted || currentPoll.hasExpired;
     final userVotedOptionId = userVoteAsync.value?.optionId;
 
     // Determine which options to show
@@ -242,7 +244,19 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
                           ],
                         ),
                       ),
-                    if (_isExpanded && !hasVoted)
+                    if (currentPoll.hasExpired && !hasVoted)
+                      Flexible(
+                        child: Text(
+                          context.tr('poll_expired'),
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: DesignTokens.getTextSecondary(brightness),
+                          ),
+                        ),
+                      ),
+                    if (_isExpanded && !showResults)
                       RotationTransition(
                         turns: Tween(begin: 0.0, end: 0.5).animate(_expandAnimation),
                         child: Icon(
@@ -274,7 +288,7 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
                 ...displayOptions.asMap().entries.map((entry) {
                   final index = entry.key;
                   final option = entry.value;
-                  final percentage = hasVoted ? option.getPercentage(currentPoll.totalVotes) : 0.0;
+                  final percentage = showResults ? option.getPercentage(currentPoll.totalVotes) : 0.0;
                   final isUserVote = userVotedOptionId == option.id;
                   final isSelected = _selectedOptionId == option.id;
 
@@ -282,7 +296,7 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
                     padding: EdgeInsets.only(bottom: index < displayOptions.length - 1 ? 10 : 0),
                     child: GestureDetector(
                       // Only allow selection if user hasn't voted yet
-                      onTap: hasVoted ? null : () {
+                      onTap: showResults ? null : () {
                         setState(() {
                           _selectedOptionId = option.id;
                         });
@@ -290,7 +304,7 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
                         decoration: BoxDecoration(
-                          gradient: hasVoted
+                          gradient: showResults
                               ? (isUserVote
                                   ? LinearGradient(
                                       colors: [
@@ -307,12 +321,12 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
                                       ],
                                     )
                                   : null),
-                          color: hasVoted
+                          color: showResults
                               ? (isUserVote ? null : DesignTokens.getCardBackground(brightness).withValues(alpha: 0.4))
                               : (isSelected ? null : DesignTokens.getCardBackground(brightness).withValues(alpha: 0.5)),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: hasVoted
+                            color: showResults
                                 ? (isUserVote
                                     ? DesignTokens.getSuccessColor(brightness).withValues(alpha: 0.6)
                                     : brightness == Brightness.dark
@@ -342,7 +356,7 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
                         child: Stack(
                           children: [
                             // Animated progress bar – positioned behind content, fills from left edge
-                            if (hasVoted)
+                            if (showResults)
                               Positioned.fill(
                                 child: AnimatedFractionallySizedBox(
                                   duration: const Duration(milliseconds: 600),
@@ -372,7 +386,7 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
                               child: Row(
                               children: [
                                 // Show radio button only if user hasn't voted yet
-                                if (!hasVoted)
+                                if (!showResults)
                                   Container(
                                     width: 22,
                                     height: 22,
@@ -415,7 +429,7 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                if (hasVoted) ...[
+                                if (showResults) ...[
                                   const SizedBox(width: 12),
                                   Container(
                                     padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
@@ -483,7 +497,7 @@ class _PollContentTileState extends ConsumerState<PollContentTile> with SingleTi
                 ],
 
                 // Vote button - only show when user hasn't voted and has selected an option
-                if (!hasVoted && _selectedOptionId != null) ...[
+                if (!showResults && _selectedOptionId != null) ...[
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,

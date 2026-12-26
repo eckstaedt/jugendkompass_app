@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'dart:async';
 import 'package:jugendkompass_app/data/services/audio_service.dart';
 import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
@@ -53,7 +54,8 @@ Future<void> main() async {
   try {
     final supabase = SupabaseService.instance.client;
     if (supabase.auth.currentUser == null) {
-      await supabase.auth.signInAnonymously();
+      // Without internet the app must still start: it goes on in the background.
+      await supabase.auth.signInAnonymously().timeout(const Duration(seconds: 3));
       debugPrint('[Auth] Signed in anonymously');
     } else {
       debugPrint('[Auth] User already signed in: ${supabase.auth.currentUser?.id}');
@@ -65,16 +67,25 @@ Future<void> main() async {
 
   // Initialize Firebase (not configured for web yet)
   if (!kIsWeb) {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      ).timeout(const Duration(seconds: 5));
 
-    // Register background message handler
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      // Register background message handler
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    } catch (e) {
+      debugPrint('[Firebase] start failed: $e'); // no pushes this time
+    }
   }
 
   // Initialize User Preferences Service
   await UserPreferencesService.instance.init();
+  // Before the first use: the Bible plan reminders below carry texts.
+  AppTranslations.setLanguage(AppLanguage.availableLanguages.firstWhere(
+    (l) => l.locale.languageCode == UserPreferencesService.instance.getLanguage(),
+    orElse: () => AppLanguage.de,
+  ));
 
   // Initialize Favorites Service
   await FavoritesService.instance.initialize();
@@ -95,15 +106,17 @@ Future<void> main() async {
   // Initialize FCM for push notifications (mobile only)
   // Only set up listeners, don't request permission yet
   if (!kIsWeb) {
-    await FCMService().initWithoutPermissionRequest();
+    // Needs the network (token): must not hold up the start.
+    unawaited(FCMService().initWithoutPermissionRequest());
   }
 
   // Bible reading plan: reschedule the local daily reminders (next 30 days).
   unawaited(BiblePlanReminderService.instance.reschedule());
 
   // Track app analytics (install on first launch, app open on every launch)
-  await AnalyticsService.instance.trackInstallIfNeeded();
-  await AnalyticsService.instance.trackAppOpen();
+  unawaited(AnalyticsService.instance
+      .trackInstallIfNeeded()
+      .then((_) => AnalyticsService.instance.trackAppOpen()));
 
   // Initialize just_audio_background (mobile only) — this powers the native lock screen
   // controls (play/pause, skip ±10s, artwork, title) on iOS and Android.

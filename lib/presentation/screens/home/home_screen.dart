@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/domain/providers/current_day_provider.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/offline_home_card.dart';
 import 'package:jugendkompass_app/presentation/screens/search/search_screen.dart' show prefetchSearch;
@@ -42,6 +43,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _isLoadingMore = false;
   bool _hasMore = true;
   bool _initialLoaded = false;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -57,10 +59,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _loadContent() async {
     if (_isLoadingMore || !_hasMore) return;
-    setState(() => _isLoadingMore = true);
+    setState(() {
+      _isLoadingMore = true;
+      _loadFailed = false;
+    });
 
+    final page = _currentPage;
     try {
-      final items = await ref.read(paginatedContentProvider(_currentPage).future);
+      final items = await ref.read(paginatedContentProvider(page).future);
       if (mounted) {
         setState(() {
           for (final item in items) {
@@ -80,9 +86,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       }
     } catch (e) {
       if (mounted) {
+        // Forget the failed attempt, otherwise every retry gets the old error.
+        ref.invalidate(paginatedContentProvider(page));
         setState(() {
           _isLoadingMore = false;
           _initialLoaded = true;
+          _loadFailed = true;
         });
       }
     }
@@ -108,6 +117,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     ref.watch(languageProvider);
+    // New day while the app was open: fresh verse, impulses and posts.
+    ref.listen(currentDayProvider, (_, _) => _refresh());
 
     final translate = ref.watch(stringTranslatorProvider);
     final verseAsync = ref.watch(dailyVerseProvider);
@@ -130,6 +141,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 if (scrollInfo.metrics.pixels >
                         scrollInfo.metrics.maxScrollExtent - 300 &&
                     !_isLoadingMore &&
+                    !_loadFailed &&
                     _hasMore) {
                   _loadContent();
                 }
@@ -155,7 +167,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.centerStart,
                               child: Text(
-                              '${context.tr(greetingKey(DateTime.now()))}, ${userName ?? translate('Benutzer')}',
+                              [context.tr(greetingKey(DateTime.now())), ?userName].join(', '),
                               maxLines: 1,
                               softWrap: false,
                               style: AppFonts.uiStyle(
@@ -238,7 +250,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               children: [
                                 const Icon(Icons.error_outline, size: 40),
                                 const SizedBox(height: 8),
-                                Text('${translate('Fehler')}: $error',
+                                Text(ErrorView.friendly(error),
                                     textAlign: TextAlign.center),
                                 const SizedBox(height: 12),
                                 FilledButton.icon(
@@ -321,8 +333,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       error: (error, stack) => Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
                         child: Center(
-                          child: Text(
-                              '${context.tr('error_loading')}: $error'),
+                          child: TextButton.icon(
+                            onPressed: () => ref.invalidate(dailyImpulsesProvider),
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: Text(ErrorView.friendly(error)),
+                          ),
                         ),
                       ),
                     ),
@@ -385,7 +400,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                     )
-                  else if (_allContent.isEmpty)
+                  else if (_allContent.isEmpty && !_loadFailed)
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
@@ -411,6 +426,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             );
                           },
                           childCount: _allContent.length,
+                        ),
+                      ),
+                    ),
+
+                  if (_loadFailed)
+                    SliverToBoxAdapter(
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Column(children: [
+                            Text(context.tr('error_loading')),
+                            const SizedBox(height: 8),
+                            FilledButton.icon(
+                              onPressed: _loadContent,
+                              icon: const Icon(Icons.refresh, size: 16),
+                              label: Text(context.tr('try_again')),
+                            ),
+                          ]),
                         ),
                       ),
                     ),

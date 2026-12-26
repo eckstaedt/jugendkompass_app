@@ -105,7 +105,7 @@ class _RecommendedContentTileState extends ConsumerState<RecommendedContentTile>
       await audioService.setQueue([audio], startIndex: 0);
     } catch (e) {
       if (context.mounted) {
-        SnackBarUtils.showError(context, '${AppTranslations.t('error_playing')}: $e');
+        SnackBarUtils.showError(context, AppTranslations.t('error_playing'));
       }
     }
   }

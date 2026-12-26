@@ -1,3 +1,5 @@
+import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
+import 'package:jugendkompass_app/core/utils/localized_format.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/skeleton_loading.dart';
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
 import 'package:jugendkompass_app/core/localization/localization_extension.dart';
@@ -44,6 +46,13 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
   @override
   void initState() {
     super.initState();
+    // Failed before (offline)? Then load again instead of showing the old error.
+    if (ref.read(editionPostsProvider(widget.edition.id)).hasError ||
+        ref.read(editionAudiosProvider(widget.edition.id)).hasError) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reload();
+      });
+    }
     // Track edition view
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ContentInteractionService.instance.trackInteraction(
@@ -52,12 +61,6 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
         title: widget.edition.displayTitle,
       );
     });
-  }
-
-  String _formatViewCount(int count) {
-    if (count >= 1000000) return '${(count / 1000000).toStringAsFixed(1)}M Aufrufe';
-    if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}k Aufrufe';
-    return '$count Aufrufe';
   }
 
   @override
@@ -126,13 +129,13 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
         data: (audios) => postsAsync.when(
           data: (posts) => _buildContent(context, posts, audios, translate),
           loading: () => const ContentListSkeleton(),
-          error: (e, s) => Center(child: Text('${context.tr('error')}: $e')),
+          error: (e, s) => ErrorView(message: '$e', onRetry: _reload),
         ),
         loading: () => const ContentListSkeleton(),
         error: (e, s) => postsAsync.when(
           data: (posts) => _buildContent(context, posts, [], translate),
           loading: () => const ContentListSkeleton(),
-          error: (e, s) => Center(child: Text('${context.tr('error')}: $e')),
+          error: (e, s) => ErrorView(message: '$e', onRetry: _reload),
         ),
       ),
     );
@@ -147,7 +150,13 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
     // Long intro text: dark grey for comfortable reading (not light grey).
     final textBody = DesignTokens.getTextBody(brightness);
     return ListView(
-      padding: EdgeInsets.fromLTRB(DesignTokens.paddingHorizontal, 0, DesignTokens.paddingHorizontal, 24),
+      padding: EdgeInsets.fromLTRB(
+        DesignTokens.paddingHorizontal,
+        0,
+        DesignTokens.paddingHorizontal,
+        // The mini player lies over the end of the list.
+        24 + MediaQuery.paddingOf(context).bottom + (ref.watch(currentAudioProvider) != null ? 88 : 0),
+      ),
       children: [
         // Cover shown as a printed magazine (centered, own size).
         if (edition.coverImageUrl != null) ...[
@@ -203,7 +212,7 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
                           children: [
                             Icon(Icons.visibility_outlined, size: 14, color: textSecondary),
                             const SizedBox(width: 4),
-                            Text(_formatViewCount(count), style: TextStyle(fontSize: 12, color: textSecondary)),
+                            Text(LocalizedFormat.views(count), style: TextStyle(fontSize: 12, color: textSecondary)),
                           ],
                         ),
                       ),
@@ -334,6 +343,12 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
     );
   }
 
+  /// After a failed attempt (offline) both lists are asked again.
+  void _reload() {
+    ref.invalidate(editionPostsProvider(widget.edition.id));
+    ref.invalidate(editionAudiosProvider(widget.edition.id));
+  }
+
   Future<void> _playEditionAudios(BuildContext context, List<AudioModel> audios) async {
     if (audios.isEmpty) return;
     try {
@@ -348,7 +363,7 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
       await audioService.setQueue(audios, startIndex: 0);
       // Mini player bar appears automatically – no navigation needed
     } catch (e) {
-      if (context.mounted) SnackBarUtils.showError(context, '${AppTranslations.t('error_playing')}: $e');
+      if (context.mounted) SnackBarUtils.showError(context, AppTranslations.t('error_playing'));
     }
   }
 
@@ -372,7 +387,7 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
       await audioService.setQueue([audio], startIndex: 0);
       // Mini player bar appears automatically – no navigation needed
     } catch (e) {
-      if (context.mounted) SnackBarUtils.showError(context, '${AppTranslations.t('error_playing')}: $e');
+      if (context.mounted) SnackBarUtils.showError(context, AppTranslations.t('error_playing'));
     }
   }
 
@@ -387,7 +402,7 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
       }
     } catch (e) {
       if (context.mounted) {
-        SnackBarUtils.showError(context, '${AppTranslations.t('error_opening_pdf')}: $e');
+        SnackBarUtils.showError(context, AppTranslations.t('error_opening_pdf'));
       }
     }
   }

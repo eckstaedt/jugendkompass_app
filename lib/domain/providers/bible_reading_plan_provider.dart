@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/domain/providers/current_day_provider.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,6 +47,9 @@ class BiblePlanController extends StateNotifier<BiblePlanState> {
     unawaited(BiblePlanReminderService.instance.reschedule());
   }
 
+  /// A new day began: "today" moves on.
+  void refreshDay() => _reload();
+
   Future<void> activate(String planId, {bool restart = false}) async {
     await _service.activate(planId, restart: restart);
     _reload();
@@ -93,7 +97,11 @@ class BiblePlanController extends StateNotifier<BiblePlanState> {
 }
 
 final biblePlanProvider =
-    StateNotifierProvider<BiblePlanController, BiblePlanState>((ref) => BiblePlanController());
+    StateNotifierProvider<BiblePlanController, BiblePlanState>((ref) {
+  final controller = BiblePlanController();
+  ref.listen(currentDayProvider, (_, _) => controller.refreshDay());
+  return controller;
+});
 
 /// Progress (0…1) of any plan, active or not – for the picker.
 double biblePlanProgress(BiblePlan plan) {

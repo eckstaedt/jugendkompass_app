@@ -235,7 +235,9 @@ final paginatedContentProvider = FutureProvider.family<List<RecommendedItem>, in
 
     return allItems;
   } catch (e) {
-    return [];
+    // Not an empty page: the list would think it has reached the end.
+    debugPrint('Error loading content page $page: $e');
+    rethrow;
   }
 });
 

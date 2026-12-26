@@ -1,7 +1,7 @@
+import 'package:jugendkompass_app/core/utils/localized_format.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:jugendkompass_app/core/services/verse_share_service.dart';
@@ -55,7 +55,7 @@ class _VerseArchiveCardState extends State<VerseArchiveCard> {
       await VerseWallpaperService.setAsWallpaper(context, widget.verse);
     } catch (e) {
       debugPrint('[VerseArchiveCard] wallpaper failed: $e');
-      if (mounted) SnackBarUtils.show(context, context.tr('wallpaper_failed'));
+      if (mounted) SnackBarUtils.showError(context, context.tr('wallpaper_failed'));
     } finally {
       if (mounted) setState(() => _isSharing = false);
     }
@@ -177,7 +177,7 @@ class _VerseArchiveCardState extends State<VerseArchiveCard> {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
     final verse = widget.verse;
-    final dateLabel = DateFormat('dd. MMMM yyyy', 'de_DE').format(verse.date);
+    final dateLabel = LocalizedFormat.longDate(verse.date);
 
     return RoundedCard(
       padding: const EdgeInsets.all(DesignTokens.spacingMedium),

@@ -1,8 +1,9 @@
+import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
+import 'package:jugendkompass_app/core/utils/localized_format.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/page_header.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/domain/providers/post_view_count_provider.dart';
 import 'package:jugendkompass_app/domain/providers/video_provider.dart';
@@ -112,8 +113,9 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
                   );
                 },
                 loading: () => const VideoListSkeleton(),
-                error: (error, stack) => Center(
-                  child: Text('${context.tr('error')}: $error'),
+                error: (error, stack) => ErrorView(
+                  message: '$error',
+                  onRetry: () => ref.invalidate(videosListProvider),
                 ),
               ),
             ),
@@ -150,35 +152,12 @@ class _VideoCardState extends ConsumerState<VideoCard> {
     if (d != null && d > 0) _duration = d;
   }
 
-  String _formatViewCount(int count) {
-    if (count >= 1000000) return '${(count / 1000000).toStringAsFixed(1)}M Aufrufe';
-    if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}k Aufrufe';
-    return '$count Aufrufe';
-  }
-
   String _formatDuration(int seconds) {
     if (seconds == 0) return '';
     final duration = Duration(seconds: seconds);
     final minutes = duration.inMinutes;
     final secs = duration.inSeconds.remainder(60);
     return '$minutes:${secs.toString().padLeft(2, '0')}';
-  }
-
-  String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final difference = now.difference(date);
-
-    if (difference.inDays == 0) {
-      return 'Heute';
-    } else if (difference.inDays == 1) {
-      return 'Gestern';
-    } else if (difference.inDays < 7) {
-      return 'vor ${difference.inDays} Tagen';
-    } else if (difference.inDays < 30) {
-      return 'vor ${(difference.inDays / 7).floor()} Wochen';
-    } else {
-      return DateFormat('d. MMM yyyy', 'de_DE').format(date);
-    }
   }
 
   @override
@@ -294,14 +273,14 @@ class _VideoCardState extends ConsumerState<VideoCard> {
           Builder(
             builder: (context) {
               final viewCountAsync = ref.watch(postViewCountProvider(widget.video.url));
-              final dateStr = _formatDate(widget.video.createdAt);
+              final dateStr = LocalizedFormat.relativeDay(widget.video.createdAt);
               final textStyle = theme.textTheme.labelSmall?.copyWith(
                 color: DesignTokens.getTextSecondary(Theme.of(context).brightness),
                 fontSize: 12,
               );
               return viewCountAsync.when(
                 data: (count) => Text(
-                  count > 0 ? '$dateStr · ${_formatViewCount(count)}' : dateStr,
+                  count > 0 ? '$dateStr · ${LocalizedFormat.views(count)}' : dateStr,
                   style: textStyle,
                 ),
                 loading: () => Text(dateStr, style: textStyle),

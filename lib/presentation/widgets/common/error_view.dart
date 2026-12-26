@@ -20,6 +20,14 @@ class ErrorView extends StatelessWidget {
         t.contains('timed out') || t.contains('xmlhttprequest error');
   }
 
+  /// Text for people instead of the exception.
+  static String friendly(Object error) =>
+      AppTranslations.t(isOffline('$error') ? 'no_connection' : 'error_loading');
+
+  /// Exceptions end up in [message] in many places: never show them.
+  static bool _isTechnical(String m) =>
+      RegExp(r'exception|error:|errno|null check|type .* is not', caseSensitive: false).hasMatch(m);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -69,7 +77,7 @@ class ErrorView extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              message,
+              _isTechnical(message) ? AppTranslations.t('error_loading') : message,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),

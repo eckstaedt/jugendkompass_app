@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -94,7 +95,7 @@ class _UpdateScreen extends StatelessWidget {
                   child: const Icon(Icons.system_update_rounded, size: 54, color: DesignTokens.primaryRed),
                 ),
                 const SizedBox(height: 28),
-                Text(
+                WholeWordText(
                   t.title,
                   textAlign: TextAlign.center,
                   style: AppFonts.uiStyle(

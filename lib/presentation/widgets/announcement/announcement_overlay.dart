@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
@@ -269,10 +270,10 @@ class _AnnouncementView extends StatelessWidget {
                           ),
                         ),
                       if (image != null) const SizedBox(height: 32),
-                      Text(
+                      WholeWordText(
                         title,
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        style: Theme.of(context).textTheme.headlineSmall!.copyWith(
                               fontWeight: FontWeight.w700,
                               color: DesignTokens.getTextPrimary(brightness),
                             ),

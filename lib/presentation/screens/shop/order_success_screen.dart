@@ -7,7 +7,10 @@ import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class OrderSuccessScreen extends StatefulWidget {
-  const OrderSuccessScreen({super.key});
+  const OrderSuccessScreen({super.key, this.pickup = false});
+
+  /// Collected on site instead of sent by post.
+  final bool pickup;
 
   @override
   State<OrderSuccessScreen> createState() => _OrderSuccessScreenState();
@@ -126,7 +129,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      context.tr('order_placed_message'),
+                      context.tr(widget.pickup ? 'order_placed_pickup' : 'order_placed_message'),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: DesignTokens.getTextSecondary(brightness),
                         height: 1.5,

@@ -13,6 +13,8 @@ class FCMService {
 
   Future<void> init() async {}
 
+  Future<void> storeTokenAgain() async {}
+
   Future<void> initWithoutPermissionRequest() async {}
 
   // ignore: avoid_setters_without_getters

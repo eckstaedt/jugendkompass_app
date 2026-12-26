@@ -1,3 +1,5 @@
+import 'package:jugendkompass_app/domain/providers/feedback_threads_provider.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -28,15 +30,19 @@ Future<void> showFeedbackSheet(
     ),
   );
   if (sent == true && context.mounted) {
-    _snoozeCard(context);
+    _afterSent(context);
     SnackBarUtils.showSuccess(context, context.tr('feedback_thanks'));
   }
 }
 
-/// Feedback-Karte in den Einstellungen für 4 Wochen ausblenden.
-void _snoozeCard(BuildContext context) {
+/// Nach dem Senden: Karte in den Einstellungen für 4 Wochen ausblenden, Liste neu laden.
+void _afterSent(BuildContext context) {
   try {
-    ProviderScope.containerOf(context, listen: false).read(feedbackCardProvider.notifier).snooze();
+    final container = ProviderScope.containerOf(context, listen: false);
+    container.read(feedbackCardProvider.notifier).snooze();
+    // Das neue Feedback gleich in der Liste zeigen, ab jetzt auch auf Antworten achten.
+    container.invalidate(feedbackThreadsProvider);
+    container.invalidate(feedbackReplyWaitingProvider);
   } catch (_) {
     // ohne ProviderScope (z. B. in Tests) nichts zu tun
   }
@@ -284,98 +290,19 @@ class FeedbackPrompt {
 
     await prefs.setBool(prefsKey, true);
     if (!context.mounted) return;
-    final wantsFeedback = await showDialog<bool>(
-      context: context,
-      builder: (context) => const _FeedbackPromptDialog(),
+    final wantsFeedback = await showAppConfirm(
+      context,
+      icon: Icons.chat_bubble_rounded,
+      title: context.tr('feedback_prompt_title'),
+      message: context.tr('feedback_prompt_text'),
+      confirmLabel: context.tr('feedback_prompt_yes'),
+      cancelLabel: context.tr('feedback_prompt_no'),
     );
     final ctx = navigatorKey.currentContext;
     // Popup beantwortet → Karte in den Einstellungen nicht gleich hinterher zeigen
-    if (ctx != null && ctx.mounted) _snoozeCard(ctx);
-    if (wantsFeedback == true && ctx != null && ctx.mounted) {
+    if (ctx != null && ctx.mounted) _afterSent(ctx);
+    if (wantsFeedback && ctx != null && ctx.mounted) {
       await showFeedbackSheet(ctx, source: FeedbackSource.prompt);
     }
-  }
-}
-
-class _FeedbackPromptDialog extends StatelessWidget {
-  const _FeedbackPromptDialog();
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return Dialog(
-      backgroundColor: DesignTokens.getCardBackground(brightness),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DesignTokens.radiusLargeCards)),
-      child: Stack(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: DesignTokens.primaryRed.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.chat_bubble_rounded, color: DesignTokens.primaryRed, size: 28),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  context.tr('feedback_prompt_title'),
-                  textAlign: TextAlign.center,
-                  style: AppFonts.uiStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: DesignTokens.getTextPrimary(brightness),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  context.tr('feedback_prompt_text'),
-                  textAlign: TextAlign.center,
-                  style: AppFonts.uiStyle(
-                    fontSize: 15,
-                    height: 1.4,
-                    color: DesignTokens.getTextSecondary(brightness),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: DesignTokens.primaryRed,
-                    minimumSize: const Size.fromHeight(50),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(DesignTokens.radiusButtons),
-                    ),
-                  ),
-                  child: Text(context.tr('feedback_prompt_yes')),
-                ),
-                const SizedBox(height: 4),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(
-                    context.tr('feedback_prompt_no'),
-                    style: TextStyle(color: DesignTokens.getTextSecondary(brightness)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Positioned(
-            top: 6,
-            right: 6,
-            child: IconButton(
-              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-              icon: Icon(Icons.close_rounded, color: DesignTokens.getTextSecondary(brightness)),
-              onPressed: () => Navigator.of(context).pop(false),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

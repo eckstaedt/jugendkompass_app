@@ -81,7 +81,7 @@ class _VerseCardState extends State<VerseCard>
       await VerseWallpaperService.setAsWallpaper(context, widget.verse);
     } catch (e) {
       debugPrint('[VerseCard] wallpaper failed: $e');
-      if (mounted) SnackBarUtils.show(context, context.tr('wallpaper_failed'));
+      if (mounted) SnackBarUtils.showError(context, context.tr('wallpaper_failed'));
     } finally {
       if (mounted) setState(() => _isSharing = false);
     }
@@ -306,8 +306,9 @@ String? holidayKey(DateTime d) {
   final f = (b + 8) ~/ 25, g = (b - f + 1) ~/ 3, h = (19 * a + b - dd - g + 15) % 30;
   final i = c ~/ 4, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = (a + 11 * h + 22 * l) ~/ 451;
   final month = (h + l - 7 * m + 114) ~/ 31, day = ((h + l - 7 * m + 114) % 31) + 1;
-  final easter = DateTime(y, month, day);
-  final date = DateTime(d.year, d.month, d.day);
+  // UTC: whole days even across the clock change.
+  final easter = DateTime.utc(y, month, day);
+  final date = DateTime.utc(d.year, d.month, d.day);
   final diff = date.difference(easter).inDays;
   if (diff == -2) return 'holiday_good_friday';
   if (diff == 0 || diff == 1) return 'holiday_easter';

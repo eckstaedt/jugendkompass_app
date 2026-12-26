@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -57,27 +58,16 @@ class FavoriteVersesScreen extends ConsumerWidget {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: GestureDetector(
-                    onLongPress: () {
-                      showDialog(
-                        context: context,
-                        builder: (dialogContext) => AlertDialog(
-                          title: Text(translate('Vers entfernen')),
-                          content: Text(translate('Diesen Vers aus Favoriten entfernen?')),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(dialogContext),
-                              child: Text(translate('Abbrechen')),
-                            ),
-                            FilledButton.tonal(
-                              onPressed: () {
-                                ref.read(favoriteVersesProvider.notifier).removeFavoriteVerse(verse.id);
-                                Navigator.pop(dialogContext);
-                              },
-                              child: Text(translate('Löschen')),
-                            ),
-                          ],
-                        ),
+                    onLongPress: () async {
+                      final ok = await showAppConfirm(
+                        context,
+                        icon: Icons.heart_broken_rounded,
+                        title: translate('Vers entfernen'),
+                        message: translate('Diesen Vers aus Favoriten entfernen?'),
+                        confirmLabel: translate('Löschen'),
+                        cancelLabel: translate('Abbrechen'),
                       );
+                      if (ok) ref.read(favoriteVersesProvider.notifier).removeFavoriteVerse(verse.id);
                     },
                     child: RoundedCard(
                       padding: const EdgeInsets.all(DesignTokens.spacingMedium),

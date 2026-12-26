@@ -1,3 +1,10 @@
+import 'package:jugendkompass_app/presentation/screens/profile/feedback_screen.dart';
+import 'package:jugendkompass_app/domain/providers/feedback_threads_provider.dart';
+import 'dart:math' as math;
+import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart' show kOnboardingRouteName;
+import 'package:jugendkompass_app/presentation/widgets/toast/app_toast.dart';
+import 'package:jugendkompass_app/core/services/app_reset_service.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/page_header.dart';
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
@@ -10,19 +17,14 @@ import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/services/device_registration_service.dart';
 import 'package:jugendkompass_app/core/utils/snackbar_utils.dart';
 import 'package:jugendkompass_app/domain/providers/string_translator_provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:jugendkompass_app/domain/providers/profile_provider.dart';
 import 'package:jugendkompass_app/domain/providers/theme_provider.dart';
-import 'package:jugendkompass_app/domain/providers/favorites_provider.dart';
 import 'package:jugendkompass_app/domain/providers/collection_provider.dart';
 import 'package:jugendkompass_app/domain/providers/audio_player_provider.dart';
 import 'package:jugendkompass_app/domain/providers/language_provider.dart';
-import 'package:jugendkompass_app/data/services/user_preferences_service.dart';
-import 'package:jugendkompass_app/data/services/favorites_service.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:jugendkompass_app/core/services/local_verse_notification_service.dart';
 
-import 'package:jugendkompass_app/data/services/collection_service.dart';
 import '../onboarding/onboarding_screen.dart';
 import 'collection_screen.dart';
 import 'device_guide_screen.dart';
@@ -40,7 +42,6 @@ class ProfileScreen extends ConsumerWidget {
     final notificationTime = ref.watch(notificationTimeProvider);
     final verseEnabled = ref.watch(verseNotificationsProvider);
     final newContentEnabled = ref.watch(newContentNotificationsProvider);
-    final themeMode = ref.watch(themeModeProvider);
     final currentLanguage = ref.watch(languageProvider);
     final currentTimezone = ref.watch(timezoneProvider);
     final translate = ref.watch(stringTranslatorProvider);
@@ -203,12 +204,13 @@ class ProfileScreen extends ConsumerWidget {
                   onTap: () => _showTimezoneDialog(context, ref, translate),
                 ),
                 _SettingsTile(
-                  icon: themeMode == ThemeMode.dark
+                  // What is really shown: without an own choice the phone decides.
+                  icon: brightness == Brightness.dark
                       ? Icons.dark_mode_rounded
                       : Icons.light_mode_rounded,
                   title: translate('Dark Mode'),
                   trailing: Switch.adaptive(
-                    value: themeMode == ThemeMode.dark,
+                    value: brightness == Brightness.dark,
                     activeTrackColor: DesignTokens.primaryRed,
                     // Beim Umschalten explizit hell/dunkel setzen (nicht System)
                     onChanged: (value) => ref
@@ -247,6 +249,21 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                 ],
               ),
+
+            // ── Feedback: schreiben, bisherige ansehen, Antworten lesen ──
+            _SettingsGroup(
+              title: context.tr('feedback_menu').toUpperCase(),
+              children: [
+                _SettingsTile(
+                  icon: Icons.forum_rounded,
+                  title: context.tr('feedback_menu'),
+                  subtitle: context.tr(
+                      ref.watch(feedbackReplyWaitingProvider) ? 'feedback_new_reply' : 'feedback_menu_subtitle'),
+                  dot: ref.watch(feedbackReplyWaitingProvider),
+                  onTap: () => open(const FeedbackScreen()),
+                ),
+              ],
+            ),
 
             // ── Daten löschen ──────────────────────────────────────────
             _SettingsGroup(
@@ -314,30 +331,23 @@ class ProfileScreen extends ConsumerWidget {
 
     final selected = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(translate('Zeitzone wählen')),
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView(
-            shrinkWrap: true,
-            children: LocalVerseNotificationService.commonTimezones.map((tz) {
-              return RadioListTile<String>(
-                title: Text(LocalVerseNotificationService.localizedDisplay(tz.id, AppTranslations.currentLanguage.locale.languageCode)),
-                value: tz.id,
-                groupValue: currentTimezone,
-                activeColor: DesignTokens.primaryRed,
-                onChanged: (value) => Navigator.pop(context, value),
-              );
-            }).toList(),
-          ),
+      builder: (context) => AppDialog(
+        icon: Icons.schedule_rounded,
+        title: translate('Zeitzone wählen'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final tz in LocalVerseNotificationService.commonTimezones)
+              AppDialogOption(
+                title: LocalVerseNotificationService.localizedDisplay(
+                    tz.id, AppTranslations.currentLanguage.locale.languageCode),
+                selected: tz.id == currentTimezone,
+                onTap: () => Navigator.pop(context, tz.id),
+              ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(translate('Abbrechen')),
-          ),
-        ],
+        secondaryLabel: translate('Abbrechen'),
+        onSecondary: () => Navigator.pop(context),
       ),
     );
 
@@ -357,43 +367,26 @@ class ProfileScreen extends ConsumerWidget {
 
     final selectedLanguage = await showDialog<AppLanguage>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(translate('Sprache auswählen')),
+      builder: (context) => AppDialog(
+        icon: Icons.language_rounded,
+        title: translate('Sprache auswählen'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          children: AppLanguage.availableLanguages.map((language) {
-            // Get disclaimer text in the respective language
-            final Translations languageTranslations = Translations(language);
-            final disclaimer = language != AppLanguage.de
-                ? languageTranslations.get('language_disclaimer')
-                : null;
-
-            return RadioListTile<AppLanguage>(
-              title: Text(language.displayName),
-              subtitle: disclaimer != null
-                  ? Text(
-                      disclaimer,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    )
-                  : null,
-              value: language,
-              groupValue: currentLanguage,
-              activeColor: DesignTokens.primaryRed,
-              onChanged: (value) {
-                Navigator.pop(context, value);
-              },
-            );
-          }).toList(),
+          children: [
+            for (final language in AppLanguage.availableLanguages)
+              AppDialogOption(
+                title: language.displayName,
+                // Disclaimer in the respective language
+                subtitle: language == AppLanguage.de
+                    ? null
+                    : Translations(language).get('language_disclaimer'),
+                selected: language == currentLanguage,
+                onTap: () => Navigator.pop(context, language),
+              ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(translate('Abbrechen')),
-          ),
-        ],
+        secondaryLabel: translate('Abbrechen'),
+        onSecondary: () => Navigator.pop(context),
       ),
     );
 
@@ -404,150 +397,102 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   Future<void> _showNameEditDialog(BuildContext context, WidgetRef ref, String Function(String) translate) async {
-    final currentName = ref.watch(userNameProvider) ?? '';
-    final controller = TextEditingController(text: currentName);
-
     final newName = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(translate('Name ändern')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(
-            hintText: translate('Dein Name'),
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        actionsAlignment: MainAxisAlignment.spaceEvenly,
-        actions: [
-          // Yes/No always side by side (AlertDialog stacks them when narrow)
-          Row(children: [
-            Expanded(child: TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(translate('Abbrechen')),
-          )),
-            const SizedBox(width: 12),
-            Expanded(child: FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: DesignTokens.primaryRed,
-            ),
-            onPressed: () {
-              final name = controller.text.trim();
-              if (name.length >= 2) {
-                Navigator.pop(context, name);
-              }
-            },
-            child: Text(translate('Speichern')),
-          )),
-          ]),
-        ],
-      ),
+      builder: (context) => _NameDialog(initial: ref.read(userNameProvider) ?? '', translate: translate),
     );
-
-    if (newName != null && newName.isNotEmpty && context.mounted) {
-      await UserPreferencesService.instance.setUserName(newName);
-      ref.read(userNameProvider.notifier).state = newName;
-      unawaited(DeviceRegistrationService.instance.updateUserName(newName));
-      if (context.mounted) {
-        SnackBarUtils.showSuccess(context, translate('Name gespeichert'));
-      }
-    }
+    if (newName == null || !context.mounted) return;
+    await ref.read(userNameProvider.notifier).update(newName);
+    AppToast.show(translate('Name gespeichert'));
   }
 
   Future<void> _showDeleteDataDialog(BuildContext context, WidgetRef ref, String Function(String) translate) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(translate('Daten löschen?')),
-        content: Text(
-          translate('Möchtest du wirklich alle deine Daten löschen? Diese Aktion kann nicht rückgängig gemacht werden.\n\nFolgende Daten werden gelöscht:\n• Dein Name und Einstellungen\n• Alle Favoriten\n• Bibelleseplan-Fortschritt\n• Dark Mode Einstellung'),
-        ),
-        actions: [
-          // Yes/No always side by side (AlertDialog stacks them when narrow)
-          Row(children: [
-            Expanded(child: TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(translate('Abbrechen')),
-          )),
-            const SizedBox(width: 12),
-            Expanded(child: TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: Text(translate('Löschen')),
-          )),
-          ]),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      icon: Icons.delete_forever_rounded,
+      title: translate('Daten löschen?'),
+      message: context.tr('reset_confirm_text'),
+      confirmLabel: translate('Löschen'),
+      cancelLabel: translate('Abbrechen'),
     );
-
-    if (confirmed == true && context.mounted) {
-      await _deleteAllData(context, ref, translate);
-    }
+    if (confirmed && context.mounted) await _deleteAllData(context, translate);
   }
 
-  Future<void> _deleteAllData(BuildContext context, WidgetRef ref, String Function(String) translate) async {
+  Future<void> _deleteAllData(BuildContext context, String Function(String) translate) async {
+    // This screen disappears on the way: take what is needed up front.
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final container = ProviderScope.containerOf(context, listen: false);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
+    );
     try {
-      // Show loading indicator
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const Center(
-          child: CircularProgressIndicator(),
+      await AppResetService.reset(container);
+      // Removes the loading window as well.
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: kOnboardingRouteName),
+          builder: (_) => const OnboardingScreen(),
         ),
-      );
-
-      // Clear local data
-      await UserPreferencesService.instance.clearAll();
-      await FavoritesService.instance.clearAllFavorites();
-      await CollectionService.instance.clearAllItems();
-
-      // Delete Supabase data if authenticated
-      final userId = Supabase.instance.client.auth.currentUser?.id;
-      if (userId != null) {
-        try {
-          await ref.read(profileRepositoryProvider).deleteUserData(userId);
-        } catch (e) {
-          // Log error but continue with local deletion
-          debugPrint('Failed to delete Supabase data: $e');
-        }
-      }
-
-      // Reset providers
-      ref.invalidate(userNameProvider);
-      ref.invalidate(favoritesProvider);
-      ref.invalidate(collectionProvider);
-      ref.invalidate(notificationsProvider);
-      ref.invalidate(themeModeProvider);
-
-      if (!context.mounted) return;
-
-      // Close loading dialog
-      Navigator.pop(context);
-
-      // Navigate back to onboarding
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => OnboardingScreen()),
         (route) => false,
       );
-
-      // Show success message
-      final successMessage = translate('Alle Daten wurden gelöscht');
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (context.mounted) {
-          SnackBarUtils.showSuccess(context, successMessage);
-        }
-      });
+      AppToast.show(translate('Alle Daten wurden gelöscht'));
     } catch (e) {
-      if (!context.mounted) return;
-
-      // Close loading dialog if open
-      Navigator.pop(context);
-
-      final errorMessage = '${translate('Fehler beim Löschen')}: $e';
-      SnackBarUtils.showError(context, errorMessage);
+      debugPrint('[Profile] reset failed: $e');
+      navigator.pop();
+      AppToast.show(translate('Fehler beim Löschen'), kind: AppToastKind.error);
     }
+  }
+}
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.initial, required this.translate});
+
+  final String initial;
+  final String Function(String) translate;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (UserNameNotifier.isValid(_controller.text)) Navigator.pop(context, _controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return AppDialog(
+      icon: Icons.person_rounded,
+      title: widget.translate('Name ändern'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.done,
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => _save(),
+        decoration: InputDecoration(
+          hintText: widget.translate('Dein Name'),
+          filled: true,
+          fillColor: DesignTokens.getInputBackground(brightness),
+        ),
+      ),
+      primaryLabel: widget.translate('Speichern'),
+      onPrimary: UserNameNotifier.isValid(_controller.text) ? _save : null,
+      secondaryLabel: widget.translate('Abbrechen'),
+      onSecondary: () => Navigator.pop(context),
+    );
   }
 }
 
@@ -591,21 +536,11 @@ class _HourPickerDialogState extends State<_HourPickerDialog> {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
 
-    return AlertDialog(
-      backgroundColor: DesignTokens.getCardBackground(brightness),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
-      ),
-      title: Text(
-        widget.title,
-        style: AppFonts.uiStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 16,
-        ),
-      ),
+    return AppDialog(
+      icon: Icons.schedule_rounded,
+      title: widget.title,
       content: SizedBox(
-        height: 200,
-        width: 100,
+        height: 180,
         child: ListWheelScrollView.useDelegate(
           controller: _scrollController,
           itemExtent: 50,
@@ -637,26 +572,10 @@ class _HourPickerDialogState extends State<_HourPickerDialog> {
           ),
         ),
       ),
-      actions: [
-        // Yes/No always side by side (AlertDialog stacks them when narrow)
-        Row(children: [
-          Expanded(child: TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            widget.cancelText,
-            style: TextStyle(color: DesignTokens.getTextSecondary(brightness)),
-          ),
-        )),
-          const SizedBox(width: 12),
-          Expanded(child: FilledButton(
-          onPressed: () => Navigator.of(context).pop(_selectedHour),
-          style: FilledButton.styleFrom(
-            backgroundColor: DesignTokens.primaryRed,
-          ),
-          child: Text(widget.confirmText),
-        )),
-        ]),
-      ],
+      primaryLabel: widget.confirmText,
+      onPrimary: () => Navigator.of(context).pop(_selectedHour),
+      secondaryLabel: widget.cancelText,
+      onSecondary: () => Navigator.of(context).pop(),
     );
   }
 }
@@ -746,6 +665,7 @@ class _SettingsTile extends StatelessWidget {
     this.onTap,
     this.titleColor,
     this.showChevron = true,
+    this.dot = false,
   });
 
   final IconData icon;
@@ -756,6 +676,9 @@ class _SettingsTile extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? titleColor;
   final bool showChevron;
+
+  /// Red dot: something new here.
+  final bool dot;
 
   @override
   Widget build(BuildContext context) {
@@ -768,7 +691,7 @@ class _SettingsTile extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 52),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Row(
+          child: LayoutBuilder(builder: (context, box) => Row(
             children: [
               Container(
                 width: 30,
@@ -785,7 +708,7 @@ class _SettingsTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
+                    WholeWordText(
                       title,
                       style: AppFonts.uiStyle(
                         fontSize: 16,
@@ -806,9 +729,16 @@ class _SettingsTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (dot)
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: const BoxDecoration(color: DesignTokens.primaryRed, shape: BoxShape.circle),
+                ),
               if (value != null)
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 150),
+                  // Leaves the title enough room on small screens / with large text.
+                  constraints: BoxConstraints(maxWidth: math.min(150, box.maxWidth * 0.42)),
                   child: Padding(
                     padding: const EdgeInsets.only(left: 8),
                     child: Text(
@@ -828,7 +758,7 @@ class _SettingsTile extends StatelessWidget {
                   child: Icon(Icons.chevron_right_rounded, size: 22, color: textSecondary),
                 ),
             ],
-          ),
+          )),
         ),
       ),
     );

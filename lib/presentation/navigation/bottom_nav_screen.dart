@@ -22,15 +22,6 @@ class BottomNavScreen extends ConsumerStatefulWidget {
 
 class _BottomNavScreenState extends ConsumerState<BottomNavScreen> {
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Always start on home screen
-      ref.read(bottomNavIndexProvider.notifier).setIndex(0);
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     ref.watch(languageProvider);
     final selectedIndex = ref.watch(bottomNavIndexProvider);

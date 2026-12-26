@@ -681,15 +681,20 @@ class _PodcastListItem extends ConsumerWidget {
       imageUrl: audio.imageUrl,
     );
 
-    await audioService.setQueue([audio], startIndex: 0);
+    try {
+      await audioService.setQueue([audio], startIndex: 0);
+    } catch (e) {
+      if (context.mounted) SnackBarUtils.showError(context, AppTranslations.t('error_playing'));
+    }
   }
 
   void _addToQueue(BuildContext context, WidgetRef ref, AudioModel audio) {
-    final audioService = ref.read(audioServiceProvider);
     final translate = ref.read(stringTranslatorProvider);
 
-    audioService.addToQueue(audio);
-    ref.read(audioQueueProvider.notifier).state = List<AudioModel>.from(audioService.queue);
+    enqueueAudio(ref, audio).catchError((Object e) {
+      debugPrint('[Podcast] queue failed: $e');
+      if (context.mounted) SnackBarUtils.showError(context, AppTranslations.t('error_playing'));
+    });
 
     SnackBarUtils.show(
       context,

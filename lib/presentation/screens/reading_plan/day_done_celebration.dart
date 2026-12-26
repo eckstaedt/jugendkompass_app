@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -20,7 +21,7 @@ Future<void> showDayDoneCelebration(
     context: context,
     barrierDismissible: true,
     barrierLabel: title,
-    barrierColor: Colors.black.withValues(alpha: 0.35),
+    barrierColor: Colors.black.withValues(alpha: 0.6),
     transitionDuration: const Duration(milliseconds: 200),
     pageBuilder: (context, _, _) => _Celebration(title: title, subtitle: subtitle, big: big),
     transitionBuilder: (context, a, _, child) => FadeTransition(opacity: a, child: child),
@@ -60,13 +61,25 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final size = widget.big ? 150.0 : 120.0;
+    final size = widget.big ? 120.0 : 100.0;
+    final brightness = theme.brightness;
     return GestureDetector(
       onTap: () => Navigator.of(context).maybePop(),
       child: Material(
         type: MaterialType.transparency,
         child: Center(
-          child: AnimatedBuilder(
+          // Solid card: the text must stay readable whatever is behind it.
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 360),
+            margin: const EdgeInsets.all(28),
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+            decoration: BoxDecoration(
+              color: DesignTokens.getCardBackground(brightness),
+              borderRadius: BorderRadius.circular(DesignTokens.radiusLargeCards),
+              border: DesignTokens.cardBorder(brightness),
+              boxShadow: [DesignTokens.shadowLargeCard],
+            ),
+            child: SingleChildScrollView(child: AnimatedBuilder(
             animation: _c,
             builder: (context, _) {
               final t = _c.value;
@@ -110,21 +123,25 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
                       offset: Offset(0, 12 * (1 - text)),
                       child: Column(
                         children: [
-                          Text(
+                          WholeWordText(
                             widget.title,
                             textAlign: TextAlign.center,
                             style: AppFonts.uiStyle(
-                              textStyle: theme.textTheme.headlineSmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                              ),
+                              fontSize: 24,
+                              height: 1.2,
+                              color: DesignTokens.getTextPrimary(brightness),
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text(
+                          WholeWordText(
                             widget.subtitle,
                             textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70),
+                            style: AppFonts.uiStyle(
+                              fontSize: 16,
+                              height: 1.4,
+                              color: DesignTokens.getTextBody(brightness),
+                            ),
                           ),
                         ],
                       ),
@@ -133,6 +150,7 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
                 ],
               );
             },
+          )),
           ),
         ),
       ),

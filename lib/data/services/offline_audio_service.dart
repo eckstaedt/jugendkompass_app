@@ -54,6 +54,10 @@ class OfflineAudioService {
       final raw = p.getString(_indexKey);
       if (raw == null) return;
       final map = Map<String, String>.from(jsonDecode(raw) as Map);
+      // iOS moves the app folder with every update: the stored absolute path is
+      // old then, the file is still there under the same name.
+      final dir = await _dir();
+      map.updateAll((_, path) => File(path).existsSync() ? path : '${dir.path}/${path.split('/').last}');
       // Drop entries whose file is gone (e.g. cleared by the system).
       map.removeWhere((_, path) => !File(path).existsSync());
       saved.value = map;
@@ -161,6 +165,19 @@ class OfflineAudioService {
 
   /// Stops a running download.
   void cancel(String url) => _clients[url]?.close();
+
+  /// Deletes every offline copy and stops running downloads (app reset).
+  Future<void> removeAll() async {
+    if (!supported) return;
+    _clients.keys.toList().forEach(cancel);
+    try {
+      final dir = await _dir();
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    } catch (e) {
+      debugPrint('[OfflineAudio] removeAll: $e');
+    }
+    await _persist(const {});
+  }
 
   /// Removes the offline copy of [url].
   Future<void> remove(String url) async {

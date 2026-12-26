@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/utils/share_origin.dart';
 import 'package:jugendkompass_app/data/services/image_localizer.dart';
 import 'dart:io';
 import 'dart:typed_data';
@@ -53,6 +54,7 @@ class ImpulseShareService {
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'image/png')],
         subject: HtmlUtils.stripHtml(impulse.displayTitle),
+        sharePositionOrigin: shareOrigin(),
       );
     } catch (e) {
       debugPrint('[ImpulseShareService] share failed: $e');

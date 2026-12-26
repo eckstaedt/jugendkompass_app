@@ -640,7 +640,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       currentAudioNotifier.value = audio;
       await ref.read(audioServiceProvider).setQueue([audio], startIndex: 0);
     } catch (e) {
-      if (mounted) SnackBarUtils.showError(context, '${AppTranslations.t('error_playing')}: $e');
+      if (mounted) SnackBarUtils.showError(context, AppTranslations.t('error_playing'));
     }
   }
 }

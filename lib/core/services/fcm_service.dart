@@ -22,7 +22,8 @@ class FCMService {
   factory FCMService() => _instance;
   FCMService._internal();
 
-  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  // Getter: the service must also exist when Firebase could not start.
+  FirebaseMessaging get _messaging => FirebaseMessaging.instance;
   bool _isInitialized = false;
   bool _listenersSetup = false;
 
@@ -72,7 +73,15 @@ class FCMService {
   /// Initialize FCM without requesting permissions.
   /// Only sets up listeners for notification taps and checks if already authorized.
   /// Call this at app startup.
-  Future<void> initWithoutPermissionRequest() async {
+  Future<void> initWithoutPermissionRequest() =>
+      _startup ??= _setupListeners().whenComplete(() {
+        if (!_listenersSetup) _startup = null; // failed: next call tries again
+      });
+
+  /// Running or finished setup (started without waiting in `main`).
+  Future<void>? _startup;
+
+  Future<void> _setupListeners() async {
     if (_listenersSetup) return;
 
     try {
@@ -143,6 +152,10 @@ class FCMService {
       debugPrint('[FCM] Error during init: $e');
     }
   }
+
+  /// Registers the token for the current device id again (notifications
+  /// switched back on, or allowed after an app reset).
+  Future<void> storeTokenAgain() => _getAndStoreToken();
 
   /// Set up FCM after permission is granted (get token, listen for messages)
   Future<void> _setupAfterPermissionGranted() async {
@@ -319,6 +332,8 @@ class FCMService {
 
   /// Store the FCM token in Supabase `device_tokens` table.
   Future<void> _storeToken(String fcmToken) async {
+    // Switched off in the app: do not sign this device up again.
+    if (UserPreferencesService.instance.getBool('notifications_enabled') == false) return;
     try {
       final deviceId = DeviceRegistrationService.instance.deviceId;
       final language = UserPreferencesService.instance.getLanguage();

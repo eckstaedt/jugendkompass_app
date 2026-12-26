@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/utils/share_origin.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -46,6 +47,7 @@ class VerseWallpaperService {
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'image/png')],
         subject: AppTranslations.t('verse_of_day'),
+        sharePositionOrigin: shareOrigin(),
       );
     }
   }

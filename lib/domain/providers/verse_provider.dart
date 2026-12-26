@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/domain/providers/current_day_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/data/models/verse_model.dart';
 import 'package:jugendkompass_app/data/repositories/verse_repository.dart';
@@ -11,6 +12,7 @@ final verseRepositoryProvider = Provider<VerseRepository>((ref) {
 });
 
 final dailyVerseProvider = FutureProvider<VerseModel?>((ref) async {
+  ref.watch(currentDayProvider);
   final repository = ref.watch(verseRepositoryProvider);
   final language = ref.watch(languageProvider).locale.languageCode;
 

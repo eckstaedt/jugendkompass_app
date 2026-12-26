@@ -1,3 +1,8 @@
+import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart';
+import 'package:jugendkompass_app/data/models/edition_model.dart';
+import 'package:jugendkompass_app/presentation/widgets/toast/app_toast.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
+import 'package:jugendkompass_app/domain/providers/read_fresh.dart';
 import 'package:jugendkompass_app/core/services/app_image_cache.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -172,13 +177,28 @@ class _Card extends ConsumerWidget {
     ref
         .read(readHistoryProvider.notifier)
         .markAsRead(audio.id, ReadContentType.audio, title: audio.title ?? audio.post?.title, imageUrl: audio.imageUrl);
-    await service.setQueue([audio], startIndex: 0);
+    try {
+      await service.setQueue([audio], startIndex: 0);
+    } catch (_) {
+      AppToast.show(AppTranslations.t('error_playing'), kind: AppToastKind.error);
+    }
   }
 
   Future<void> _openEdition(BuildContext context, WidgetRef ref, String editionId) async {
-    final edition = await ref.read(editionDetailProvider(editionId).future);
-    if (edition == null || !context.mounted) return;
-    Navigator.push(context, MaterialPageRoute(builder: (_) => EditionDetailScreen(edition: edition)));
+    EditionModel? edition;
+    try {
+      edition = await readFresh(ref, editionDetailProvider(editionId));
+    } catch (e) {
+      if (context.mounted) SnackBarUtils.showError(context, ErrorView.friendly(e));
+      return;
+    }
+    final found = edition;
+    if (found == null || !context.mounted) return;
+    Navigator.push(
+        context,
+        MaterialPageRoute(
+            settings: const RouteSettings(name: kEditionDetailRouteName),
+            builder: (_) => EditionDetailScreen(edition: found)));
   }
 }
 

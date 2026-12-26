@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -194,24 +195,15 @@ class _BiblePlanPickerState extends ConsumerState<BiblePlanPicker> {
 Future<bool> confirmBiblePlanRestart(BuildContext context) =>
     _confirm(context, title: bpText('bp_restart'), text: bpText('bp_restart_confirm'), yes: bpText('bp_restart'));
 
-Future<bool> _confirm(BuildContext context, {required String title, required String text, required String yes}) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(text),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(bpText('bp_cancel'))),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: DesignTokens.primaryRed),
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(yes),
-        ),
-      ],
-    ),
-  );
-  return ok == true;
-}
+Future<bool> _confirm(BuildContext context, {required String title, required String text, required String yes}) =>
+    showAppConfirm(
+      context,
+      icon: Icons.menu_book_rounded,
+      title: title,
+      message: text,
+      confirmLabel: yes,
+      cancelLabel: bpText('bp_cancel'),
+    );
 
 Color _muted(BuildContext context) => Theme.of(context).brightness == Brightness.dark
     ? DesignTokens.darkTextSecondary

@@ -110,10 +110,16 @@ class BibleReadingPlanService {
     return raw == null ? null : DateTime.tryParse(raw);
   }
 
+  /// Whole calendar days. In UTC: with local times the day of the clock change
+  /// has only 23 hours and everything after it would be one day behind.
+  static int daysBetween(DateTime from, DateTime to) => DateTime.utc(to.year, to.month, to.day)
+      .difference(DateTime.utc(from.year, from.month, from.day))
+      .inDays;
+
   /// Day number of today in [plan] (1…totalDays, clamped).
   int todayDay(BiblePlan plan) {
     final start = startDate(plan.id) ?? _today();
-    final n = _today().difference(DateTime(start.year, start.month, start.day)).inDays + 1;
+    final n = daysBetween(start, _today()) + 1;
     return n.clamp(1, plan.totalDays);
   }
 

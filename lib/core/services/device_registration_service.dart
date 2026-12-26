@@ -87,6 +87,8 @@ class DeviceRegistrationService {
         'notification_minute': notificationMinute,
         if (language != null) 'language': language,
         if (timezone != null) 'timezone': timezone,
+        // The name was typed before the device was registered.
+        'user_name': ?UserPreferencesService.instance.getUserName(),
       });
       debugPrint('[DeviceRegistration] registered: $deviceId');
     } catch (e) {

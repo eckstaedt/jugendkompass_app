@@ -11,7 +11,7 @@ import 'package:jugendkompass_app/data/models/audio_model.dart';
 import 'package:jugendkompass_app/presentation/screens/podcast/full_player_screen.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart'
-    show kFullPlayerRouteName, currentAudioNotifier;
+    show kFullPlayerRouteName;
 
 // ─── Mini Player Bar ─────────────────────────────────────────────────────────
 
@@ -281,10 +281,7 @@ class MiniPlayerBar extends ConsumerWidget {
                           // Close / dismiss button
                           GestureDetector(
                             onTap: () {
-                              audioService.stop();
-                              ref.read(currentAudioProvider.notifier).state =
-                                  null;
-                              currentAudioNotifier.value = null;
+                              closeAudio(ref);
                             },
                             child: Padding(
                               padding: const EdgeInsets.all(6),

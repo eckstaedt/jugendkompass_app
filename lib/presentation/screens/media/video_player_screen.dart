@@ -1,3 +1,4 @@
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -70,6 +71,22 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     });
   }
 
+  bool _awake = false;
+
+  /// Keeps the screen on while a video is playing.
+  void _updateWakelock() {
+    final playing = (_videoPlayerController?.value.isPlaying ?? false) ||
+        (_youtubeController?.value.isPlaying ?? false);
+    if (playing == _awake) return;
+    _setAwake(playing);
+  }
+
+  void _setAwake(bool on) {
+    _awake = on;
+    WakelockPlus.toggle(enable: on)
+        .catchError((Object e) => debugPrint('[VideoPlayer] wakelock: $e'));
+  }
+
   void _checkVideoType() {
     final url = widget.videoUrl;
     if (url.contains('youtube.com') || url.contains('youtu.be')) {
@@ -83,6 +100,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
             mute: false,
           ),
         );
+        _youtubeController!.addListener(_updateWakelock);
         setState(() {
           _isInitialized = true;
         });
@@ -141,7 +159,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     }
 
     // Generic fallback
-    return '${AppTranslations.t('error_loading_video')}: ${rawError.split('\n').first}';
+    return AppTranslations.t('error_loading_video');
   }
 
   /// Dispose current video player resources to free up decoder
@@ -183,6 +201,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
       // Listen for codec/playback errors after initialization
       _videoPlayerController!.addListener(_onVideoPlayerError);
+      _videoPlayerController!.addListener(_updateWakelock);
 
       final subtitles = await _loadSubtitles();
       if (!mounted) return;
@@ -341,6 +360,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     // Remove listener before disposing
     _videoPlayerController?.removeListener(_onVideoPlayerError);
+    if (_awake) _setAwake(false);
     _chewieController?.dispose();
     _videoPlayerController?.dispose();
     _youtubeController?.dispose();

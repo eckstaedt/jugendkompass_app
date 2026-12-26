@@ -639,15 +639,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                                       ),
                                       TextButton(
                                         onPressed: () {
-                                          audioService.clearQueue();
-                                          ref
-                                              .read(
-                                                  audioQueueProvider.notifier)
-                                              .state = [];
-                                          ref
-                                              .read(currentQueueIndexProvider
-                                                  .notifier)
-                                              .state = 0;
+                                          clearUpcomingAudios(ref);
                                         },
                                         child: Text(AppTranslations.t('delete_action'),
                                             style: TextStyle(
@@ -707,13 +699,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                                               icon: const Icon(Icons.close,
                                                   size: 18),
                                               onPressed: () {
-                                                audioService
-                                                    .removeFromQueue(idx);
-                                                ref
-                                                    .read(audioQueueProvider
-                                                        .notifier)
-                                                    .state = List.from(
-                                                        audioService.queue);
+                                                removeQueuedAudio(ref, idx);
                                               },
                                             ),
                                       onTap: !isCurrent

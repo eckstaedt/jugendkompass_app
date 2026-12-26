@@ -17,8 +17,12 @@ const kEditionDetailRouteName = '/edition_detail';
 /// Route name used for the Bible reading plan (full screen, own bottom bar).
 const kBiblePlanRouteName = '/bible_plan';
 
+/// Route name of the feedback chat (text field at the bottom).
+const kFeedbackChatRouteName = '/feedback_chat';
+
 /// Route names where the navbar and mini bar should be hidden.
 const _kHideNavRoutes = {
+  kFeedbackChatRouteName,
   kBiblePlanRouteName,
   kFullPlayerRouteName,
   kVideoPlayerRouteName,
@@ -47,9 +51,17 @@ class FullPlayerRouteObserver extends NavigatorObserver {
   static bool _hides(Route<dynamic>? route) =>
       route != null && (_kHideNavRoutes.contains(route.settings.name) || route is ModalBottomSheetRoute);
 
+  /// Hiding routes in the order they were opened.
+  final List<Route<dynamic>> _hiding = [];
+
+  /// Only editions hide the navbar: the mini player stays usable there.
+  bool get editionOnTop =>
+      _hiding.isNotEmpty && _hiding.every((r) => r.settings.name == kEditionDetailRouteName);
+
   void _pushHideNav(Route<dynamic>? route) {
     if (_hides(route)) {
       _hideNavDepth++;
+      _hiding.add(route!);
     }
     hideNavActive.value = _hideNavDepth > 0;
   }
@@ -57,6 +69,7 @@ class FullPlayerRouteObserver extends NavigatorObserver {
   void _popHideNav(Route<dynamic>? route) {
     if (_hides(route)) {
       _hideNavDepth = (_hideNavDepth - 1).clamp(0, 999);
+      _hiding.remove(route);
     }
     hideNavActive.value = _hideNavDepth > 0;
   }

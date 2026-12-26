@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/utils/share_origin.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Central service for generating and sharing Jugendkompass deep links.
@@ -73,6 +74,7 @@ class ContentShareService {
       ShareParams(
         text: text,
         subject: title,
+        sharePositionOrigin: shareOrigin(),
       ),
     );
   }

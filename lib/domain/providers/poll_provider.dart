@@ -58,6 +58,8 @@ class PollVoteNotifier extends AutoDisposeAsyncNotifier<void> {
     try {
       final repository = ref.read(pollRepositoryProvider);
       final supabase = ref.read(supabaseProvider);
+      // First start without internet: the anonymous sign-in is still missing.
+      if (supabase.auth.currentUser == null) await supabase.auth.signInAnonymously();
       final userId = supabase.auth.currentUser?.id;
 
       if (userId == null) {

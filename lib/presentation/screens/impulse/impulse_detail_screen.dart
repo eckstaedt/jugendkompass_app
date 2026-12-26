@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/core/utils/localized_format.dart';
 import 'package:jugendkompass_app/domain/providers/impulse_provider.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/swipe_pager.dart';
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
@@ -7,7 +8,6 @@ import 'package:jugendkompass_app/core/utils/snackbar_utils.dart';
 import 'package:jugendkompass_app/core/services/impulse_share_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_html/flutter_html.dart';
-import 'package:intl/intl.dart';
 import 'package:jugendkompass_app/data/models/impulse_model.dart';
 import 'package:jugendkompass_app/data/models/collection_item_model.dart';
 import 'package:jugendkompass_app/data/models/read_history_item_model.dart';
@@ -48,12 +48,6 @@ class _ImpulseDetailScreenState extends ConsumerState<ImpulseDetailScreen> {
         imageUrl: widget.impulse.imageUrl,
       );
     });
-  }
-
-  String _formatViewCount(int count) {
-    if (count >= 1000000) return '${(count / 1000000).toStringAsFixed(1)}M Aufrufe';
-    if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}k Aufrufe';
-    return '$count Aufrufe';
   }
 
   /// Share sheet: as image , save to photos, or link.
@@ -120,7 +114,6 @@ class _ImpulseDetailScreenState extends ConsumerState<ImpulseDetailScreen> {
 
     final impulse = widget.impulse;
     final theme = Theme.of(context);
-    final dateFormat = DateFormat('dd. MMMM yyyy', 'de_DE');
     final isInCollection = ref.watch(collectionProvider).any(
           (item) => item.id == impulse.id && item.type == CollectionItemType.impulse,
         );
@@ -235,8 +228,8 @@ class _ImpulseDetailScreenState extends ConsumerState<ImpulseDetailScreen> {
                       final views = ref.watch(postViewCountProvider(impulse.id)).valueOrNull ?? 0;
                       final parts = <String>[
                         '${impulse.durationMinutes} ${context.tr('min')}',
-                        dateFormat.format(impulse.date),
-                        if (views > 0) _formatViewCount(views),
+                        LocalizedFormat.longDate(impulse.date),
+                        if (views > 0) LocalizedFormat.views(views),
                       ];
                       return Text(
                         parts.join('  ·  '),

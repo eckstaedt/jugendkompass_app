@@ -1,3 +1,8 @@
+import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
+import 'package:jugendkompass_app/presentation/widgets/toast/app_toast.dart';
+import 'package:jugendkompass_app/domain/providers/read_fresh.dart';
+import 'package:jugendkompass_app/core/config/design_tokens.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 import 'dart:async';
 
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
@@ -21,7 +26,7 @@ import 'package:jugendkompass_app/presentation/screens/impulse/impulse_detail_sc
 import 'package:jugendkompass_app/presentation/screens/poll/poll_detail_screen.dart';
 import 'package:jugendkompass_app/presentation/screens/reading_plan/bible_reading_plan_screen.dart';
 import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart'
-    show kVideoPlayerRouteName;
+    show kEditionDetailRouteName, kVideoPlayerRouteName;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:jugendkompass_app/presentation/widgets/announcement/announcement_overlay.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -139,8 +144,11 @@ class DeepLinkService {
       }
     } catch (e) {
       debugPrint('[DeepLink] Error navigating to content: $e');
+      AppToast.show(ErrorView.friendly(e), kind: AppToastKind.error);
     }
   }
+
+  void _showError(String key) => AppToast.show(AppTranslations.t(key), kind: AppToastKind.error);
 
   /// Navigate straight to the Bible reading plan screen (used by the daily
   /// 06:30 reminder push notification). The screen itself shows the current
@@ -158,11 +166,12 @@ class DeepLinkService {
     // Notifications may reference either the post's own id or its content_id
     // (FK to the polymorphic `content` table), depending on the trigger
     // source. Try both to be safe.
-    var post = await ref.read(postByIdProvider(postId).future);
-    post ??= await ref.read(postByContentIdProvider(postId).future);
+    var post = await readFresh(ref, postByIdProvider(postId));
+    post ??= await readFresh(ref, postByContentIdProvider(postId));
 
     if (post == null) {
       debugPrint('[DeepLink] Post not found: $postId');
+      _showError('content_not_found');
       return;
     }
 
@@ -181,12 +190,13 @@ class DeepLinkService {
     WidgetRef ref,
     String videoId,
   ) async {
-    final video = await ref.read(videoByAnyIdProvider(videoId).future);
+    final video = await readFresh(ref, videoByAnyIdProvider(videoId));
 
     if (video == null) {
       final fallbackUrl = _extractVideoUrlFromIdentifier(videoId);
       if (fallbackUrl == null) {
         debugPrint('[DeepLink] Video not found: $videoId');
+        _showError('content_not_found');
         return;
       }
 
@@ -249,11 +259,12 @@ class DeepLinkService {
     WidgetRef ref,
     String pollIdOrContentId,
   ) async {
-    var poll = await ref.read(pollByIdProvider(pollIdOrContentId).future);
-    poll ??= await ref.read(pollByContentIdProvider(pollIdOrContentId).future);
+    var poll = await readFresh(ref, pollByIdProvider(pollIdOrContentId));
+    poll ??= await readFresh(ref, pollByContentIdProvider(pollIdOrContentId));
 
     if (poll == null) {
       debugPrint('[DeepLink] Poll not found: $pollIdOrContentId');
+      _showError('content_not_found');
       return;
     }
 
@@ -275,11 +286,12 @@ class DeepLinkService {
   ) async {
     // Notifications may reference either the verse's own id or its
     // content_id, depending on the trigger source. Try both to be safe.
-    var verse = await ref.read(verseByIdProvider(verseId).future);
-    verse ??= await ref.read(verseByContentIdProvider(verseId).future);
+    var verse = await readFresh(ref, verseByIdProvider(verseId));
+    verse ??= await readFresh(ref, verseByContentIdProvider(verseId));
 
     if (verse == null) {
       debugPrint('[DeepLink] Verse not found: $verseId');
+      _showError('content_not_found');
       return;
     }
 
@@ -303,13 +315,14 @@ class DeepLinkService {
     // Fetch message data by content_id (not by message id)
     // Shared links normally carry the content_id, but fall back to the
     // message's own id (used when a message has no content row).
-    var message = await ref.read(messageByContentIdProvider(contentId).future);
+    var message = await readFresh(ref, messageByContentIdProvider(contentId));
     if (message == null && int.tryParse(contentId) != null) {
-      message = await ref.read(messageDetailProvider(contentId).future);
+      message = await readFresh(ref, messageDetailProvider(contentId));
     }
 
     if (message == null) {
       debugPrint('[DeepLink] Message not found for contentId: $contentId');
+      _showError('content_not_found');
       return;
     }
 
@@ -329,11 +342,12 @@ class DeepLinkService {
     WidgetRef ref,
     String editionId,
   ) async {
-    final editionAsync = ref.read(editionDetailProvider(editionId).future);
+    final editionAsync = readFresh(ref, editionDetailProvider(editionId));
     final edition = await editionAsync;
 
     if (edition == null) {
       debugPrint('[DeepLink] Edition not found: $editionId');
+      _showError('content_not_found');
       return;
     }
 
@@ -341,6 +355,7 @@ class DeepLinkService {
 
     Navigator.of(context).push(
       MaterialPageRoute(
+        settings: const RouteSettings(name: kEditionDetailRouteName),
         builder: (context) => EditionDetailScreen(edition: edition),
       ),
     );
@@ -354,11 +369,12 @@ class DeepLinkService {
   ) async {
     // Notifications may reference either the impulse's own id or its
     // content_id, depending on the trigger source. Try both to be safe.
-    var impulse = await ref.read(impulseDetailProvider(impulseId).future);
-    impulse ??= await ref.read(impulseByContentIdProvider(impulseId).future);
+    var impulse = await readFresh(ref, impulseDetailProvider(impulseId));
+    impulse ??= await readFresh(ref, impulseByContentIdProvider(impulseId));
 
     if (impulse == null) {
       debugPrint('[DeepLink] Impulse not found: $impulseId');
+      _showError('content_not_found');
       return;
     }
 
@@ -403,49 +419,32 @@ class _VerseDialog extends ConsumerWidget {
 
     // The verse is already localized from verseByIdProvider
     // which uses verse_repository.dart's getVerseById that should use localized data
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(32),
+    return AppDialog(
+      icon: Icons.auto_stories_rounded,
+      title: translate('Tagesvers'),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            verse.verse,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.merriweather(
+              textStyle: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            verse.reference,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: DesignTokens.getTextSecondary(theme.brightness),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              translate('Tagesvers'),
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              verse.verse,
-              style: GoogleFonts.merriweather(
-                textStyle: theme.textTheme.bodyLarge?.copyWith(
-                  height: 1.6,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '— ${verse.reference}',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(translate('Schließen')),
-              ),
-            ),
-          ],
-        ),
-      ),
+      primaryLabel: translate('Schließen'),
+      onPrimary: () => Navigator.of(context).pop(),
     );
   }
 }

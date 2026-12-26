@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/skeleton_loading.dart';
 import 'package:flutter/material.dart';
 import 'dart:ui';
@@ -10,7 +11,6 @@ import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/services/content_share_service.dart';
 import 'package:jugendkompass_app/core/utils/snackbar_utils.dart';
-import 'package:jugendkompass_app/domain/providers/supabase_provider.dart';
 
 class PollDetailScreen extends ConsumerStatefulWidget {
   final PollModel poll;
@@ -67,9 +67,6 @@ class _PollDetailScreenState extends ConsumerState<PollDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final supabase = ref.watch(supabaseProvider);
-    final userId = supabase.auth.currentUser?.id;
-
     // Watch the poll to get updated data
     final pollAsync = ref.watch(pollByIdProvider(widget.poll.id));
 
@@ -117,6 +114,9 @@ class _PollDetailScreenState extends ConsumerState<PollDetailScreen> {
               ),
             );
           }
+
+          // Voted or over: results instead of voting.
+          final showResults = hasVoted || poll.hasExpired;
 
           return SingleChildScrollView(
             padding: EdgeInsets.only(
@@ -167,6 +167,19 @@ class _PollDetailScreenState extends ConsumerState<PollDetailScreen> {
                               color: DesignTokens.getTextSecondary(brightness),
                             ),
                           ),
+                          if (poll.hasExpired && !hasVoted) ...[
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: Text(
+                                context.tr('poll_expired'),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: DesignTokens.getTextSecondary(brightness),
+                                ),
+                              ),
+                            ),
+                          ],
                           if (hasVoted) ...[
                             const SizedBox(width: 12),
                             Container(
@@ -201,10 +214,10 @@ class _PollDetailScreenState extends ConsumerState<PollDetailScreen> {
                 ...poll.options.map((option) {
                   final isSelected = _selectedOptionId == option.id;
                   final isVoted = votedOptionId == option.id;
-                  final percentage = hasVoted ? option.getPercentage(poll.totalVotes) : 0.0;
+                  final percentage = showResults ? option.getPercentage(poll.totalVotes) : 0.0;
 
                   return GestureDetector(
-                    onTap: hasVoted
+                    onTap: showResults
                         ? null
                         : () {
                             setState(() {
@@ -223,18 +236,22 @@ class _PollDetailScreenState extends ConsumerState<PollDetailScreen> {
                           child: Stack(
                             children: [
                               // Background progress bar (only show if voted)
-                              if (hasVoted)
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 800),
-                                  curve: Curves.easeOutCubic,
-                                  width: MediaQuery.of(context).size.width * (percentage / 100),
-                                  height: double.infinity,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        DesignTokens.getPollBadgeColor(brightness).withValues(alpha: 0.3),
-                                        DesignTokens.getPollBadgeColor(brightness).withValues(alpha: 0.1),
-                                      ],
+                              if (showResults)
+                                Positioned.fill(
+                                  child: AnimatedFractionallySizedBox(
+                                    duration: const Duration(milliseconds: 800),
+                                    curve: Curves.easeOutCubic,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    widthFactor: (percentage / 100).clamp(0.0, 1.0),
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            DesignTokens.getPollBadgeColor(brightness).withValues(alpha: 0.3),
+                                            DesignTokens.getPollBadgeColor(brightness).withValues(alpha: 0.1),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -259,7 +276,7 @@ class _PollDetailScreenState extends ConsumerState<PollDetailScreen> {
                                 child: Row(
                                   children: [
                                     // Radio/Check indicator
-                                    if (!hasVoted)
+                                    if (!showResults)
                                       Container(
                                         width: 24,
                                         height: 24,
@@ -307,7 +324,7 @@ class _PollDetailScreenState extends ConsumerState<PollDetailScreen> {
                                     ),
 
                                     // Percentage and votes (only show if voted)
-                                    if (hasVoted) ...[
+                                    if (showResults) ...[
                                       const SizedBox(width: 16),
                                       Column(
                                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -343,7 +360,7 @@ class _PollDetailScreenState extends ConsumerState<PollDetailScreen> {
                 }),
 
                 // Vote button (only show if not voted yet)
-                if (!hasVoted && userId != null) ...[
+                if (!showResults) ...[
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
@@ -378,49 +395,14 @@ class _PollDetailScreenState extends ConsumerState<PollDetailScreen> {
                     ),
                   ),
                 ],
-
-                // Login prompt if not signed in
-                if (userId == null) ...[
-                  const SizedBox(height: 24),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: DesignTokens.getCardBackground(brightness),
-                      borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
-                      border: DesignTokens.cardBorder(brightness),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          color: DesignTokens.getTextSecondary(brightness),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            context.tr('login_to_vote'),
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: DesignTokens.getTextSecondary(brightness),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ],
             ),
           );
         },
         loading: () => const ContentListSkeleton(),
-        error: (error, stack) => Center(
-          child: Text(
-            context.tr('poll_error'),
-            style: TextStyle(
-              color: DesignTokens.getTextSecondary(brightness),
-            ),
-          ),
+        error: (error, stack) => ErrorView(
+          message: '$error',
+          onRetry: () => ref.invalidate(pollByIdProvider(widget.poll.id)),
         ),
       ),
     );

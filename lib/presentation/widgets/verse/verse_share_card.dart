@@ -1,6 +1,6 @@
+import 'package:jugendkompass_app/core/utils/localized_format.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:jugendkompass_app/data/models/verse_model.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -15,9 +15,7 @@ class VerseShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Format current date in German style (e.g., "22. Mai 2026")
-    final dateFormatter = DateFormat('d. MMMM yyyy', 'de_DE');
-    final formattedDate = dateFormatter.format(DateTime.now());
+    final formattedDate = LocalizedFormat.longDate(DateTime.now());
 
     return Container(
       width: 1080 / 3, // 360 logical pixels → 1080 px @ pixelRatio 3×

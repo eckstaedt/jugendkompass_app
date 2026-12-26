@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -26,9 +28,28 @@ final currentUserProfileProvider = FutureProvider<ProfileModel?>((ref) async {
 });
 
 /// User name provider (from local storage)
-final userNameProvider = StateProvider<String?>((ref) {
-  return UserPreferencesService.instance.getUserName();
+final userNameProvider = StateNotifierProvider<UserNameNotifier, String?>((ref) {
+  return UserNameNotifier();
 });
+
+/// The only place that changes the name: screen, storage and server together.
+class UserNameNotifier extends StateNotifier<String?> {
+  UserNameNotifier() : super(_stored());
+
+  static const minLength = 2;
+  static bool isValid(String name) => name.trim().length >= minLength;
+
+  static String? _stored() {
+    final name = UserPreferencesService.instance.getUserName()?.trim() ?? '';
+    return name.isEmpty ? null : name;
+  }
+
+  Future<void> update(String name) async {
+    state = name.trim();
+    await UserPreferencesService.instance.setUserName(name.trim());
+    unawaited(DeviceRegistrationService.instance.updateUserName(name.trim()));
+  }
+}
 
 /// Notifications enabled provider
 final notificationsProvider =
@@ -48,6 +69,7 @@ class NotificationsNotifier extends StateNotifier<bool> {
     final hasPermission = await _checkPermissionStatus();
     final localEnabled = UserPreferencesService.instance.getNotificationsEnabled();
 
+    if (!mounted) return;
     // State is true only if both permission is granted AND user enabled it
     state = hasPermission && localEnabled;
   }
@@ -85,6 +107,9 @@ class NotificationsNotifier extends StateNotifier<bool> {
           state = false;
           return;
         }
+
+        // Before the token is stored: it is only sent while this is on.
+        await UserPreferencesService.instance.setNotificationsEnabled(true);
 
         // Permission granted, initialize FCM if needed
         try {
@@ -125,6 +150,8 @@ class NotificationsNotifier extends StateNotifier<bool> {
           timezone: prefs.getTimezone(),
           language: prefs.getLanguage(),
         );
+        // Switching off deleted this device on the server incl. its token.
+        unawaited(FCMService().storeTokenAgain());
       }
     } catch (e) {
       debugPrint('[NotificationsNotifier] Server registration error: $e');

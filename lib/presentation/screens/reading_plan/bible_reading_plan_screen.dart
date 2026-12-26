@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/domain/providers/current_day_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -63,6 +64,8 @@ class _BibleReadingPlanScreenState extends ConsumerState<BibleReadingPlanScreen>
   @override
   Widget build(BuildContext context) {
     ref.watch(languageProvider);
+    // New day: back to today's reading.
+    ref.listen(currentDayProvider, (_, _) => setState(() => _viewedDay = null));
     final state = ref.watch(biblePlanProvider);
     final plan = state.plan;
 

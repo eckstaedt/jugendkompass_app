@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/domain/providers/feedback_threads_provider.dart';
 import 'package:jugendkompass_app/domain/providers/feedback_card_provider.dart';
 import 'package:jugendkompass_app/presentation/widgets/toast/app_toast.dart';
 import 'package:jugendkompass_app/presentation/widgets/feedback/feedback_sheet.dart';
@@ -44,9 +45,14 @@ class _AppState extends ConsumerState<App> {
   AppLinks? _appLinks;
   StreamSubscription<Uri>? _linkSubscription;
 
+  /// Decided once at the start. Asking again on every rebuild (theme, language)
+  /// would rebuild the whole app and jump back to the home tab.
+  final bool _startWithOnboarding = !UserPreferencesService.instance.hasCompletedOnboarding();
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onAppReady());
     // Set up notification tap handler for deep linking
     FCMService().onNotificationTap = _handleNotificationTap;
 
@@ -218,30 +224,10 @@ class _AppState extends ConsumerState<App> {
       home: MiniPlayerOverlayHost(
         observer: _routeObserver,
         navigatorKey: _navigatorKey,
-        child: FutureBuilder<bool>(
-          future: Future.value(
-            UserPreferencesService.instance.hasCompletedOnboarding(),
-          ),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Scaffold(
-                body: SizedBox.shrink(), // short start-up moment: no spinner
-              );
-            }
-            final hasCompletedOnboarding = snapshot.data ?? false;
-
-            // Mark app as ready after the first frame is rendered
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!_isAppReady) {
-                _onAppReady();
-              }
-            });
-
-            return hasCompletedOnboarding
-                ? BottomNavScreen(key: ValueKey(language))
-                : const OnboardingScreen();
-          },
-        ),
+        child: _startWithOnboarding
+            ? const OnboardingScreen()
+            // New key per language: rebuilds the tabs, the open tab stays.
+            : BottomNavScreen(key: ValueKey(language)),
       ),
       debugShowCheckedModeBanner: false,
     );
@@ -316,10 +302,12 @@ class _MiniPlayerScaffoldState extends ConsumerState<_MiniPlayerScaffold> {
     final currentAudio = ref.watch(currentAudioProvider);
     final isFullPlayer = widget.routeObserver.fullPlayerActive.value;
     final hideNav = widget.routeObserver.hideNavActive.value;
+    final editionOnTop = widget.routeObserver.editionOnTop;
     final navBarVisible = ref.watch(navBarVisibleProvider);
     final navBarOffset = ref.watch(miniPlayerBottomOffsetProvider);
     final showNav = navBarVisible && !hideNav;
-    final showBar = currentAudio != null && !isFullPlayer && showNav;
+    // Inside an edition the navbar is hidden, but its audio must stay controllable.
+    final showBar = currentAudio != null && !isFullPlayer && (showNav || (navBarVisible && editionOnTop));
     final selectedIndex = ref.watch(bottomNavIndexProvider);
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     // The navbar uses `max(safeBottom, 16)` as its own bottom margin
@@ -472,7 +460,7 @@ class _PersistentNavBar extends ConsumerWidget {
                   _item(context, Icons.video_library_outlined,
                       Icons.video_library, context.tr('nav_videos'), 3),
                   _item(context, Icons.menu, Icons.menu, context.tr('nav_menu'), 4,
-                      badge: ref.watch(feedbackCardProvider)),
+                      badge: ref.watch(feedbackCardProvider) || ref.watch(feedbackReplyWaitingProvider)),
                 ],
               ),
             ),
