@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/skeleton_loading.dart';
 import 'dart:async';
@@ -361,20 +362,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   /// Pull down to reload all content (new articles etc. without restarting).
-  Widget _refreshable(Widget child) {
-    return RefreshIndicator(
-      color: DesignTokens.primaryRed,
-      onRefresh: () async {
-        ref.invalidate(postsListProvider(PostFilter(limit: 2000)));
-        ref.invalidate(videosListProvider);
-        ref.invalidate(dailyImpulsesProvider);
-        ref.invalidate(messagesListProvider);
-        ref.invalidate(editionsListProvider);
-        ref.invalidate(_searchVersesProvider);
-        await ref.read(postsListProvider(PostFilter(limit: 2000)).future).then((_) {}, onError: (_) {});
-      },
-      child: child,
-    );
+  Widget _refreshable(Widget child) =>
+      RefreshIndicator(color: DesignTokens.primaryRed, onRefresh: _reload, child: child);
+
+  Future<void> _reload() async {
+    ref.invalidate(postsListProvider(PostFilter(limit: 2000)));
+    ref.invalidate(videosListProvider);
+    ref.invalidate(dailyImpulsesProvider);
+    ref.invalidate(messagesListProvider);
+    ref.invalidate(editionsListProvider);
+    ref.invalidate(_searchVersesProvider);
+    await ref.read(postsListProvider(PostFilter(limit: 2000)).future).then((_) {}, onError: (_) {});
   }
 
   Widget _buildResults() {
@@ -401,7 +399,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     });
 
     if (hits.isEmpty && stillLoading) return const _SearchSkeleton();
-    if (hits.isEmpty) return _refreshable(const _NoResults());
+    if (hits.isEmpty) {
+      // Nothing could be loaded: say so instead of "no results".
+      final error = ref.watch(postsListProvider(PostFilter(limit: 2000))).error;
+      if (error != null && ErrorView.isOffline('$error')) {
+        return SingleChildScrollView(child: ErrorView(message: '$error', onRetry: _reload));
+      }
+      return _refreshable(const _NoResults());
+    }
 
     final brightness = Theme.of(context).brightness;
     return Consumer(

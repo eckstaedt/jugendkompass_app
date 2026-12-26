@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
+import 'package:jugendkompass_app/domain/providers/bottom_nav_provider.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/offline_home_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,7 +18,7 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         child: MaterialApp(home: Scaffold(body: ListView(children: [OfflineHomeCard(onRetry: () => retried++)]))),
       ));
-      expect(find.text('Keine Verbindung'), findsOneWidget);
+      expect(find.text('Du bist offline'), findsOneWidget);
       expect(find.textContaining('Rufe mich an in der Not'), findsOneWidget);
       expect(find.text('Offline-Audios anhören'), findsNothing); // nichts gespeichert
       await tester.tap(find.text('Erneut versuchen'));
@@ -23,4 +26,39 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Fehlerseite offline: kein Fehlertext, Knopf nur mit gespeicherten Audios, führt zum Podcast-Tab', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final saved = OfflineAudioService.instance.saved;
+    addTearDown(() => saved.value = const {});
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: MaterialApp(navigatorKey: nav, home: const Text('Tabs')),
+    ));
+    for (final error in [
+      "Exception: Fehler beim Laden der Posts: ClientException with SocketException: Failed host lookup: 'api.example.com' (OS Error: nodename nor servname provided, errno = 8)",
+      'TimeoutException after 0:00:10.000000: Future not completed',
+    ]) {
+      saved.value = const {};
+      nav.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => Scaffold(body: ErrorView(message: error, onRetry: () {})),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text('Du bist offline'), findsOneWidget);
+      expect(find.textContaining('xception'), findsNothing);
+      expect(find.text('Offline-Audios anhören'), findsNothing);
+
+      saved.value = const {'https://x/a.mp3': '/a.mp3'};
+      await t.pump();
+      await t.tap(find.text('Offline-Audios anhören'));
+      await t.pumpAndSettle();
+      expect(find.text('Tabs'), findsOneWidget);
+      expect(find.byType(ErrorView), findsNothing);
+      expect(c.read(bottomNavIndexProvider), 2);
+      c.read(bottomNavIndexProvider.notifier).setIndex(0);
+    }
+  });
 }

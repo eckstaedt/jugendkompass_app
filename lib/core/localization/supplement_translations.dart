@@ -34,8 +34,8 @@ const Map<String, Map<String, String>> supplementTranslations = {
     'pl': 'Bóg jest dostępny także offline.', 'tr': 'Tanrı çevrimdışı da ulaşılabilir.', 'he': 'אלוהים זמין גם ללא חיבור.',
   },
   'no_connection': {
-    'de': 'Keine Verbindung', 'en': 'No connection', 'ru': 'Нет соединения', 'es': 'Sin conexión',
-    'pl': 'Brak połączenia', 'tr': 'Bağlantı yok', 'he': 'אין חיבור',
+    'de': 'Du bist offline', 'en': 'You are offline', 'ru': 'Нет подключения к интернету', 'es': 'Estás sin conexión',
+    'pl': 'Jesteś offline', 'tr': 'Çevrimdışısın', 'he': 'אין חיבור לאינטרנט',
   },
   'offline_verse': {
     'de': '„Rufe mich an in der Not, so will ich dich erretten, und du sollst mich preisen.“',
@@ -1663,12 +1663,12 @@ const Map<String, Map<String, String>> supplementTranslations = {
     'pl': 'Dostępne offline', 'tr': 'Çevrimdışı kullanılabilir', 'he': 'זמין ללא חיבור',
   },
   'offline_audios_hint': {
-    'de': 'Keine Verbindung – diese Audios hast du gespeichert und kannst sie jetzt anhören.',
-    'en': 'No connection – you saved these audios and can listen to them now.',
-    'ru': 'Нет соединения – эти аудио сохранены, их можно слушать сейчас.',
-    'es': 'Sin conexión – guardaste estos audios y puedes escucharlos ahora.',
-    'pl': 'Brak połączenia – te nagrania zapisałeś i możesz ich teraz słuchać.',
-    'tr': 'Bağlantı yok – bu sesleri kaydettin, şimdi dinleyebilirsin.',
+    'de': 'Du bist offline. Diese Audios hast du gespeichert und kannst sie jetzt anhören.',
+    'en': 'You are offline. You saved these audios and can listen to them now.',
+    'ru': 'Нет подключения к интернету. Эти аудио сохранены, их можно слушать сейчас.',
+    'es': 'Estás sin conexión. Guardaste estos audios y puedes escucharlos ahora.',
+    'pl': 'Jesteś offline. Te nagrania są zapisane i możesz ich teraz słuchać.',
+    'tr': 'Çevrimdışısın. Bu sesleri kaydettin, şimdi dinleyebilirsin.',
     'he': 'אין חיבור – שמרת את ההקלטות האלה ואפשר להאזין להן עכשיו.',
   },
   'offline_audios_none': {

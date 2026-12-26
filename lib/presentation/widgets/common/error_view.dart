@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/offline_audios_button.dart';
 
 class ErrorView extends StatelessWidget {
   final String message;
@@ -17,7 +18,9 @@ class ErrorView extends StatelessWidget {
     return t.contains('socketexception') || t.contains('failed host lookup') ||
         t.contains('clientexception') || t.contains('network is unreachable') ||
         t.contains('connection refused') || t.contains('connection closed') ||
-        t.contains('timed out') || t.contains('xmlhttprequest error');
+        t.contains('timed out') || t.contains('timeoutexception') ||
+        t.contains('connection reset') || t.contains('connection abort') ||
+        t.contains('handshakeexception') || t.contains('xmlhttprequest error');
   }
 
   /// Text for people instead of the exception.
@@ -42,10 +45,12 @@ class ErrorView extends StatelessWidget {
               Icon(Icons.wifi_off_rounded, size: 52, color: colorScheme.onSurfaceVariant),
               const SizedBox(height: 14),
               Text(AppTranslations.t('no_connection'),
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 20),
+              const OfflineAudiosButton(),
               if (onRetry != null) ...[
-                const SizedBox(height: 20),
-                FilledButton.icon(
+                TextButton.icon(
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh),
                   label: Text(AppTranslations.t('try_again')),

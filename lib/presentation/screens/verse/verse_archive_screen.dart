@@ -24,7 +24,14 @@ class VerseArchiveScreen extends ConsumerWidget {
         elevation: 0,
         backgroundColor: Colors.transparent,
       ),
-      body: _buildBody(context, state, notifier),
+      // On tablets the cards would stretch across the whole screen.
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: _buildBody(context, state, notifier),
+        ),
+      ),
     );
   }
 
@@ -41,7 +48,9 @@ class VerseArchiveScreen extends ConsumerWidget {
 
     if (state.error != null && state.verses.isEmpty) {
       return ErrorView(
-        message: context.tr('verse_archive_load_error'),
+        message: ErrorView.isOffline('${state.error}')
+            ? '${state.error}'
+            : context.tr('verse_archive_load_error'),
         onRetry: notifier.refresh,
       );
     }
@@ -71,7 +80,7 @@ class VerseArchiveScreen extends ConsumerWidget {
             DesignTokens.overlayPaddingBase,
           ),
           itemCount: state.verses.length + (state.hasMore ? 1 : 0),
-          separatorBuilder: (_, _) => const SizedBox(height: 16),
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
             if (index >= state.verses.length) {
               return const Padding(

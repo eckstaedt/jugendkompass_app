@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jugendkompass_app/presentation/navigation/bottom_nav_screen.dart';
 import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart';
 
 void main() {
@@ -20,5 +21,12 @@ void main() {
     Navigator.of(ctx).pop();
     await t.pumpAndSettle();
     expect(observer.hideNavActive.value, isFalse);
+  });
+
+  test('navbar sits a little lower, but never on the Android buttons', () {
+    expect(BottomNavScreen.navBottomMargin(34), 26); // iPhone with home indicator
+    expect(BottomNavScreen.navBottomMargin(24), 16); // Android gestures
+    expect(BottomNavScreen.navBottomMargin(0), 14); // iPhone with home button
+    expect(BottomNavScreen.navBottomMargin(48), greaterThanOrEqualTo(48)); // three buttons
   });
 }

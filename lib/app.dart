@@ -310,10 +310,8 @@ class _MiniPlayerScaffoldState extends ConsumerState<_MiniPlayerScaffold> {
     final showBar = currentAudio != null && !isFullPlayer && (showNav || (navBarVisible && editionOnTop));
     final selectedIndex = ref.watch(bottomNavIndexProvider);
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    // The navbar uses `max(safeBottom, 16)` as its own bottom margin
-    // (see _PersistentNavBar: `safeBottom > 0 ? safeBottom : 16`).
-    // We mirror that here so the mini player always clears the navbar.
-    final navBottomMargin = (safeBottom > 0 ? safeBottom : 16.0) + 3;
+    // Same margin as the navbar, so the mini player always clears it.
+    final navBottomMargin = BottomNavScreen.navBottomMargin(safeBottom);
 
     // Mini bar sits above the navbar when it is visible.
     final miniBarBottom = showNav
@@ -398,7 +396,7 @@ class _PersistentNavBar extends ConsumerWidget {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
 
     return Container(
-      margin: EdgeInsets.fromLTRB(16, 4, 16, (safeBottom > 0 ? safeBottom : 16) + 3),
+      margin: EdgeInsets.fromLTRB(16, 4, 16, BottomNavScreen.navBottomMargin(safeBottom)),
       height: 60,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(DesignTokens.radiusNavBar),

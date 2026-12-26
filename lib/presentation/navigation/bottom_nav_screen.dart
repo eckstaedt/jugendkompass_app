@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/presentation/screens/home/home_screen.dart';
@@ -16,6 +18,12 @@ class BottomNavScreen extends ConsumerStatefulWidget {
   // 60 (bar) + 4 (top margin) = 64, safe area bottom is added dynamically.
   static const double navBarHeight = 64;
 
+  /// Gap between the navbar and the screen edge. The bar reaches a little into
+  /// the safe area of the home indicator (iPhone: 34) or gesture line, but
+  /// stays above Android's three buttons (48).
+  static double navBottomMargin(double safeBottom) =>
+      safeBottom >= 40 ? safeBottom + 3 : math.max(safeBottom - 8, 14);
+
   @override
   ConsumerState<BottomNavScreen> createState() => _BottomNavScreenState();
 }
@@ -28,8 +36,7 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen> {
 
     // Tell the persistent mini player how far above the bottom to sit.
     final safeBottom = MediaQuery.of(context).padding.bottom;
-    // Mirror the navbar's own bottom margin: `safeBottom > 0 ? safeBottom : 16`
-    final navBottomMargin = (safeBottom > 0 ? safeBottom : 16.0) + 3;
+    final navBottomMargin = BottomNavScreen.navBottomMargin(safeBottom);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(miniPlayerBottomOffsetProvider.notifier).state =
           BottomNavScreen.navBarHeight + navBottomMargin;

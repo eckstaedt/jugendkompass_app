@@ -180,7 +180,8 @@ class _VerseArchiveCardState extends State<VerseArchiveCard> {
     final dateLabel = LocalizedFormat.longDate(verse.date);
 
     return RoundedCard(
-      padding: const EdgeInsets.all(DesignTokens.spacingMedium),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+      radius: 24,
       glass: true,
       backgroundColor: DesignTokens.glassBackgroundDeep(0.20),
       withShadow: false,
@@ -217,12 +218,13 @@ class _VerseArchiveCardState extends State<VerseArchiveCard> {
                         ),
                   iconSize: 20,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  constraints: const BoxConstraints.tightFor(width: 40, height: 36),
+                  style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: DesignTokens.spacingMedium),
+          const SizedBox(height: 4),
           // Full verse text - never truncated, so the card grows to fit.
           Text(
             verse.verse,
@@ -235,7 +237,7 @@ class _VerseArchiveCardState extends State<VerseArchiveCard> {
                   const TextStyle(fontWeight: FontWeight.w600, height: 1.4),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
             '— ${verse.reference}',
             style: theme.textTheme.titleSmall?.copyWith(
