@@ -1,3 +1,6 @@
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:jugendkompass_app/data/models/post_model.dart';
+import 'package:jugendkompass_app/data/services/offline_article_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,5 +63,20 @@ void main() {
       expect(c.read(bottomNavIndexProvider), 2);
       c.read(bottomNavIndexProvider.notifier).setIndex(0);
     }
+  });
+
+  testWidgets('Offline-Artikel: Knopf erscheint und öffnet die Liste', (t) async {
+    await initializeDateFormatting();
+    final articles = OfflineArticleService.instance.articles;
+    addTearDown(() => articles.value = const []);
+    articles.value = [PostModel(id: '1', title: 'Mut haben', body: 'x', createdAt: DateTime(2026))];
+    await t.pumpWidget(const ProviderScope(
+      child: MaterialApp(home: Scaffold(body: ErrorView(message: 'SocketException'))),
+    ));
+    expect(find.text('Offline-Audios anhören'), findsNothing);
+    await t.tap(find.text('Offline-Artikel lesen'));
+    await t.pumpAndSettle();
+    expect(find.text('Mut haben'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 }

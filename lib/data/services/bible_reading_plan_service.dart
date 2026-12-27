@@ -123,6 +123,12 @@ class BibleReadingPlanService {
     return n.clamp(1, plan.totalDays);
   }
 
+  /// The last day of [plan] has passed ([todayDay] then stays on that day).
+  bool isOver(BiblePlan plan) {
+    final start = startDate(plan.id);
+    return start != null && daysBetween(start, _today()) >= plan.totalDays;
+  }
+
   /// Calendar date of [day] in [plan].
   DateTime dateOf(BiblePlan plan, int day) {
     final start = startDate(plan.id) ?? _today();

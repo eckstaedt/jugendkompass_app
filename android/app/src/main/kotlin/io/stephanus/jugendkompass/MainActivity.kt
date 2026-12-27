@@ -3,8 +3,10 @@ package io.stephanus.jugendkompass
 import android.app.WallpaperManager
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -24,6 +26,23 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Push switch: the page where the user allows notifications again.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jugendkompass/phone_settings")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "openNotifications") { result.notImplemented(); return@setMethodCallHandler }
+                try {
+                    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    } else {
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                    }
+                    startActivity(intent)
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("failed", e.message, null)
+                }
+            }
         // "Als Hintergrundbild": open the system wallpaper screen directly
         // (home / lock screen choice) with the rendered verse image.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jugendkompass/wallpaper")

@@ -16,6 +16,7 @@ class BiblePlanState {
   final Map<int, Set<int>> checked;
   const BiblePlanState(this.plan, this.checked);
 
+  bool get isOver => plan != null && BibleReadingPlanService.instance.isOver(plan!);
   int get todayDay => plan == null ? 1 : BibleReadingPlanService.instance.todayDay(plan!);
 
   bool isChecked(int day, int index) => checked[day]?.contains(index) ?? false;

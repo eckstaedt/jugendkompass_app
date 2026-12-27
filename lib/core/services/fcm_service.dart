@@ -45,10 +45,7 @@ class FCMService {
     // Process any pending initial message from cold start
     if (_pendingInitialMessage != null && callback != null) {
       debugPrint('[FCM] Processing pending initial message');
-      final data = _pendingInitialMessage!.data;
-      if (data.isNotEmpty) {
-        callback(data);
-      }
+      _handleBackgroundNotificationTap(_pendingInitialMessage!);
       _pendingInitialMessage = null;
     }
 
@@ -157,10 +154,16 @@ class FCMService {
   /// switched back on, or allowed after an app reset).
   Future<void> storeTokenAgain() => _getAndStoreToken();
 
+  bool _listening = false;
+
   /// Set up FCM after permission is granted (get token, listen for messages)
   Future<void> _setupAfterPermissionGranted() async {
     // Get the FCM token
     await _getAndStoreToken();
+
+    // Once: this also runs again when push is switched on in the settings.
+    if (_listening) return;
+    _listening = true;
 
     // Listen for token refreshes
     _messaging.onTokenRefresh.listen((newToken) {
@@ -268,6 +271,18 @@ class FCMService {
       initSettings,
       onDidReceiveNotificationResponse: _handleNotificationTap,
     );
+    // The channels the server sends to. Without them Android shows pushes
+    // quietly under "Miscellaneous".
+    final android = _localNotifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    for (final (id, name) in [
+      ('verse_of_day', 'verse_of_day'),
+      ('push_notifications', 'push_notifications'),
+    ]) {
+      await android?.createNotificationChannel(
+        AndroidNotificationChannel(id, AppTranslations.t(name), importance: Importance.high),
+      );
+    }
   }
 
   /// Request notification permission on Android 13+ (API 33+).
@@ -344,6 +359,9 @@ class FCMService {
           'device_id': deviceId,
           'fcm_token': fcmToken,
           'language': language,
+          // Missing values would be filled with the defaults (Berlin, ios).
+          'timezone': UserPreferencesService.instance.getTimezone(),
+          'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
         },
         onConflict: 'device_id',
       );
@@ -382,7 +400,7 @@ class FCMService {
         data['image'] as String?;
     final imagePath = imageUrl == null ? null : await _downloadImage(imageUrl);
 
-    _localNotifications.show(
+    Future<void> show(String? imagePath) => _localNotifications.show(
       notification.hashCode,
       notification.title,
       notification.body,
@@ -412,6 +430,12 @@ class FCMService {
       ),
       payload: payload,
     );
+    try {
+      await show(imagePath);
+    } catch (e) {
+      debugPrint('[FCM] notification with image failed: $e');
+      if (imagePath != null) await show(null);
+    }
   }
 
   /// Downloads a notification image to a temp file; null on failure.
@@ -420,7 +444,10 @@ class FCMService {
       final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 8));
       if (response.statusCode != 200 || response.bodyBytes.isEmpty) return null;
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/push_${url.hashCode.abs()}');
+      // iOS refuses attachments without a file extension.
+      final type = response.headers['content-type'] ?? '';
+      final ext = type.contains('png') ? 'png' : type.contains('gif') ? 'gif' : type.contains('webp') ? 'webp' : 'jpg';
+      final file = File('${dir.path}/push_${url.hashCode.abs()}.$ext');
       await file.writeAsBytes(response.bodyBytes);
       return file.path;
     } catch (e) {

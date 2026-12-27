@@ -92,6 +92,7 @@ class ImpulseRepository {
               'date': json['date'],
               'impulse_text': json['impulse_text'],
               'image_url': json['image_url'],
+              'audio_url': json['audio_url'],
               'created_at': json['created_at'],
               'status': contentData?['status'],
             });
@@ -148,6 +149,7 @@ class ImpulseRepository {
           'date': response['date'],
           'impulse_text': response['impulse_text'],
           'image_url': response['image_url'],
+          'audio_url': response['audio_url'],
           'created_at': response['created_at'],
           'status': contentData?['status'],
         });
@@ -190,6 +192,7 @@ class ImpulseRepository {
           'date': response['date'],
           'impulse_text': response['impulse_text'],
           'image_url': response['image_url'],
+          'audio_url': response['audio_url'],
           'created_at': response['created_at'],
           'status': contentData?['status'],
         });

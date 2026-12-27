@@ -1494,10 +1494,11 @@ class Translations {
         key;
   }
 
-  /// Exact lookup without fallback (base maps first, then supplement).
+  /// Exact lookup without fallback. The supplement holds the newer, corrected
+  /// texts, so it wins over the old maps.
   static String? lookup(AppLanguage language, String key) {
-    return _translations[language]?[key] ??
-        supplementTranslations[key]?[language.locale.languageCode];
+    return supplementTranslations[key]?[language.locale.languageCode] ??
+        _translations[language]?[key];
   }
 
   /// All keys known in any language (used by tests).

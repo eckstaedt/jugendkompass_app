@@ -115,6 +115,11 @@ class EditionRepository {
 
   /// Get edition by ID
   Future<EditionModel?> getEditionById(String id) async {
+    // Pushes carry the content id.
+    return await _editionBy('id', id) ?? await _editionBy('content_id', id);
+  }
+
+  Future<EditionModel?> _editionBy(String column, String id) async {
     try {
       final response = await _supabaseClient
           .from(SupabaseConstants.editionsTable)
@@ -127,7 +132,7 @@ class EditionRepository {
             pdf_url,
             published_at
           ''')
-          .eq('id', id)
+          .eq(column, id)
           .maybeSingle();
 
       if (response == null) return null;
@@ -186,7 +191,8 @@ class EditionRepository {
             )
           ''')
           .eq('edition_id', editionId)
-          .order('created_at', ascending: true);
+          .order('created_at', ascending: true)
+          .order('id', ascending: true);
 
       final rows = (response as List)
           .map((json) => Map<String, dynamic>.from(json as Map))
@@ -197,6 +203,16 @@ class EditionRepository {
     } catch (e) {
       throw Exception('Failed to fetch edition posts: $e');
     }
+  }
+
+  /// The database returns `id in (…)` in any order: back to the order of [ids].
+  static List<Map<String, dynamic>> sortByIds(List<Map<String, dynamic>> rows, List<String?> ids) {
+    final position = <String?, int>{};
+    for (var i = 0; i < ids.length; i++) {
+      position.putIfAbsent(ids[i], () => i);
+    }
+    int of(Map<String, dynamic> row) => position[row['id']?.toString()] ?? ids.length;
+    return rows..sort((a, b) => of(a).compareTo(of(b)));
   }
 
   /// Get audios for posts in an edition
@@ -210,7 +226,10 @@ class EditionRepository {
           .from(SupabaseConstants.postsTable)
           .select('audio_id')
           .eq('edition_id', editionId)
-          .not('audio_id', 'is', null);
+          .not('audio_id', 'is', null)
+          // The order of the articles in the edition.
+          .order('created_at', ascending: true)
+          .order('id', ascending: true);
 
       if (posts.isEmpty) return [];
 
@@ -240,9 +259,10 @@ class EditionRepository {
           ''')
           .inFilter('id', audioIds);
 
-      final rows = (audios as List)
-          .map((json) => Map<String, dynamic>.from(json as Map))
-          .toList();
+      final rows = sortByIds(
+        (audios as List).map((json) => Map<String, dynamic>.from(json as Map)).toList(),
+        audioIds,
+      );
 
       // Translate the joined posts (title/body) of every audio.
       final joinedPosts = <Map<String, dynamic>>[];

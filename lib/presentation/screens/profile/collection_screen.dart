@@ -1,3 +1,5 @@
+import 'package:jugendkompass_app/data/models/post_model.dart';
+import 'package:jugendkompass_app/data/services/offline_article_service.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:jugendkompass_app/core/utils/snackbar_utils.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/error_view.dart';
@@ -303,13 +305,20 @@ class CollectionScreen extends ConsumerWidget {
         );
         break;
       case CollectionItemType.post:
-        final post = await readFresh(ref, postDetailProvider(item.id));
+        PostModel? post;
+        try {
+          post = await readFresh(ref, postDetailProvider(item.id));
+        } catch (_) {
+          // Offline: opened before, so it is on the device.
+          post = OfflineArticleService.instance.byId(item.id);
+          if (post == null) rethrow;
+        }
         if (post == null) return false;
         if (context.mounted) {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => PostDetailScreen(post: post),
+              builder: (context) => PostDetailScreen(post: post!),
             ),
           );
         }

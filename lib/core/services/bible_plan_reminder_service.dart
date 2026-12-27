@@ -108,7 +108,7 @@ class BiblePlanReminderService {
       await cancelAll();
       final service = BibleReadingPlanService.instance;
       final p = BiblePlanCatalog.byId(service.activePlanId());
-      if (p == null || !enabled) return;
+      if (p == null || !enabled || service.isOver(p)) return;
       final today = service.todayDay(p);
       final items = plan(
         plan: p,

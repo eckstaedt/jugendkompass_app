@@ -42,11 +42,12 @@ class PollRepository {
 
       final pollIds = (pollsResponse as List).map((p) => p['id'].toString()).toList();
 
-      // Fetch all options for these polls, ordered by created_at
+      // Fetch all options for these polls, in the order of the admin
       final allOptions = await _supabase
           .from(SupabaseConstants.pollOptionsTable)
           .select('*')
           .inFilter('poll_id', pollIds)
+          .order('sort_order', ascending: true)
           .order('created_at', ascending: true);
 
       // Group options by poll_id (use votes field from poll_options directly)
@@ -104,11 +105,12 @@ class PollRepository {
 
       if (pollResponse == null) return null;
 
-      // Fetch poll options separately, ordered by created_at
+      // Fetch poll options separately, in the order of the admin
       final optionsResponse = await _supabase
           .from(SupabaseConstants.pollOptionsTable)
           .select('*')
           .eq('poll_id', id)
+          .order('sort_order', ascending: true)
           .order('created_at', ascending: true);
 
       // Use votes field from poll_options directly (updated by database trigger)
@@ -124,7 +126,7 @@ class PollRepository {
       return PollModel.fromJson(pollData);
     } catch (e) {
       debugPrint('Error loading poll by ID: $e');
-      return null;
+      rethrow; // null means: does not exist
     }
   }
 
@@ -147,6 +149,7 @@ class PollRepository {
           .from(SupabaseConstants.pollOptionsTable)
           .select('*')
           .eq('poll_id', pollId)
+          .order('sort_order', ascending: true)
           .order('created_at', ascending: true);
 
       final options = (optionsResponse as List)
@@ -160,7 +163,7 @@ class PollRepository {
       return PollModel.fromJson(pollData);
     } catch (e) {
       debugPrint('Error loading poll by content_id: $e');
-      return null;
+      rethrow; // null means: does not exist
     }
   }
 
@@ -179,8 +182,8 @@ class PollRepository {
       }
       return null;
     } catch (e) {
-      // User might not have voted yet, which is fine
-      return null;
+      debugPrint('Error loading vote: $e');
+      rethrow; // null means: not voted yet
     }
   }
 

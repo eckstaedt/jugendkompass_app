@@ -35,7 +35,7 @@ final pollByContentIdProvider =
 });
 
 /// Provider for checking user's vote on a specific poll
-final userVoteProvider = FutureProvider.family<PollVoteModel?, String>((ref, pollId) async {
+final userVoteProvider = FutureProvider.autoDispose.family<PollVoteModel?, String>((ref, pollId) async {
   final repository = ref.watch(pollRepositoryProvider);
   final supabase = ref.watch(supabaseProvider);
   final userId = supabase.auth.currentUser?.id;
@@ -75,6 +75,8 @@ class PollVoteNotifier extends AutoDisposeAsyncNotifier<void> {
 
       state = const AsyncData(null);
     } catch (e) {
+      // Voted already (e.g. the answer got lost): show the result.
+      ref.invalidate(userVoteProvider(pollId));
       state = AsyncError(e, StackTrace.current);
       rethrow;
     }

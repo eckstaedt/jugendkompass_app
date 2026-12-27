@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import 'package:jugendkompass_app/data/services/user_preferences_service.dart';
@@ -25,6 +28,62 @@ class DeviceRegistrationService {
   DeviceRegistrationService._internal();
 
   static const _table = 'device_tokens';
+
+  /// Changes made offline: a full sync is still owed to the server …
+  static const _dirtyKey = 'device_settings_unsynced';
+
+  /// … and these device ids still have to be removed there (survives a reset,
+  /// see AppResetService – otherwise the phone would keep getting pushes).
+  static const pendingUnregisterKey = 'device_unregister_pending';
+
+  /// Stores the push token (set by FCMService; the row may be new after a sync).
+  Future<void> Function()? storeToken;
+
+  AppLifecycleListener? _lifecycle;
+  bool _syncing = false;
+
+  /// Catches up on settings that could not be sent (offline): now and every
+  /// time the app comes back to the foreground.
+  void startSync() {
+    _lifecycle ??= AppLifecycleListener(onResume: syncPending);
+    unawaited(syncPending());
+  }
+
+  Future<void> _markDirty() => UserPreferencesService.instance.setBool(_dirtyKey, true);
+
+  Future<void> syncPending() async {
+    if (_syncing) return;
+    _syncing = true;
+    final prefs = UserPreferencesService.instance;
+    try {
+      for (final id in prefs.getStringList(pendingUnregisterKey)) {
+        // Switched on again in the meantime: this device stays.
+        if (!(id == prefs.getDeviceId() && prefs.getNotificationsEnabled())) await _unregister(id);
+        await prefs.setStringList(pendingUnregisterKey,
+            prefs.getStringList(pendingUnregisterKey).where((e) => e != id).toList());
+      }
+      if (prefs.getBool(_dirtyKey) != true) return;
+      // First, so that a change made while sending marks it again.
+      await prefs.setBool(_dirtyKey, false);
+      if (!prefs.getNotificationsEnabled()) return;
+      await register(
+        verseNotifications: prefs.getVerseNotificationsEnabled(),
+        contentNotifications: prefs.getNewContentNotificationsEnabled(),
+        notificationHour: prefs.getNotificationHour(),
+        notificationMinute: prefs.getNotificationMinute(),
+        language: prefs.getLanguage(),
+        timezone: prefs.getTimezone(),
+      );
+      await storeToken?.call();
+    } catch (e) {
+      debugPrint('[DeviceRegistration] sync error: $e');
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  Future<void> _unregister(String id) =>
+      Supabase.instance.client.rpc('unregister_device', params: {'p_device_id': id});
 
   /// Returns the persisted device ID, generating a new UUID if none exists.
   String get deviceId {
@@ -93,6 +152,7 @@ class DeviceRegistrationService {
       debugPrint('[DeviceRegistration] registered: $deviceId');
     } catch (e) {
       debugPrint('[DeviceRegistration] register error: $e');
+      await _markDirty();
     }
   }
 
@@ -139,6 +199,7 @@ class DeviceRegistrationService {
       debugPrint('[DeviceRegistration] updated prefs: $updates');
     } catch (e) {
       debugPrint('[DeviceRegistration] updatePreferences error: $e');
+      await _markDirty();
     }
   }
 
@@ -149,6 +210,7 @@ class DeviceRegistrationService {
       debugPrint('[DeviceRegistration] updated language: $language');
     } catch (e) {
       debugPrint('[DeviceRegistration] updateLanguage error: $e');
+      await _markDirty();
     }
   }
 
@@ -160,6 +222,7 @@ class DeviceRegistrationService {
       debugPrint('[DeviceRegistration] updated user_name: $userName');
     } catch (e) {
       debugPrint('[DeviceRegistration] updateUserName error: $e');
+      await _markDirty();
     }
   }
 
@@ -193,17 +256,21 @@ class DeviceRegistrationService {
       debugPrint('[DeviceRegistration] updated bible plan notifications: $updates');
     } catch (e) {
       debugPrint('[DeviceRegistration] updateBiblePlanNotifications error: $e');
+      await _markDirty();
     }
   }
 
   /// Unregister this device (when user disables ALL push notifications).
   Future<void> unregister() async {
+    final id = deviceId;
     try {
-      final supabase = Supabase.instance.client;
-      await supabase.rpc('unregister_device', params: {'p_device_id': deviceId});
+      await _unregister(id);
       debugPrint('[DeviceRegistration] unregistered: $deviceId');
     } catch (e) {
       debugPrint('[DeviceRegistration] unregister error: $e');
+      final prefs = UserPreferencesService.instance;
+      final waiting = prefs.getStringList(pendingUnregisterKey);
+      if (!waiting.contains(id)) await prefs.setStringList(pendingUnregisterKey, [...waiting, id]);
     }
   }
 }

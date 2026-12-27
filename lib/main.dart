@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/data/services/offline_article_service.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'dart:async';
 import 'package:jugendkompass_app/data/services/audio_service.dart';
@@ -21,6 +22,7 @@ import 'package:jugendkompass_app/core/services/analytics_service.dart';
 import 'package:jugendkompass_app/core/services/android_auto_service.dart';
 import 'package:jugendkompass_app/core/services/bible_plan_reminder_service.dart';
 import 'package:jugendkompass_app/core/services/carplay_service.dart';
+import 'package:jugendkompass_app/core/services/device_registration_service.dart';
 
 // Mobile-only imports
 import 'package:firebase_core/firebase_core.dart'
@@ -95,6 +97,7 @@ Future<void> main() async {
 
   // Offline gespeicherte Audios + zuletzt gehörtes Audio („Weiterhören“)
   await OfflineAudioService.instance.init();
+  unawaited(OfflineArticleService.instance.init());
   await AudioService.instance.loadLastAudio();
 
   // Initialize Home Widget Service (iOS only, no-op on web)
@@ -102,6 +105,10 @@ Future<void> main() async {
 
   // Initialize local verse notification service (mobile only)
   await LocalVerseNotificationService.instance.init();
+  if (!kIsWeb) {
+    DeviceRegistrationService.instance.storeToken = FCMService().storeTokenAgain;
+    DeviceRegistrationService.instance.startSync();
+  }
 
   // Initialize FCM for push notifications (mobile only)
   // Only set up listeners, don't request permission yet

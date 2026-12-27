@@ -25,9 +25,17 @@ class FullPlayerScreen extends ConsumerStatefulWidget {
 }
 
 class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
-  double _currentSpeed = 1.0;
   final ScrollController _scrollController = ScrollController();
   double _dragOffset = 0.0;
+  bool _closing = false;
+  bool _jumping = false;
+
+  /// Exactly once: a second pop would also close the page underneath.
+  void _close() {
+    if (_closing) return;
+    _closing = true;
+    Navigator.pop(context);
+  }
 
   @override
   void dispose() {
@@ -91,7 +99,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: speeds.map((speed) {
-                            final isSelected = speed == _currentSpeed;
+                            final isSelected = speed == audioService.player.speed;
                             return ListTile(
                               title: Text(
                                 speed == 1.0 ? '1× Normal' : '$speed×',
@@ -111,7 +119,6 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                                   : null,
                               onTap: () {
                                 audioService.setSpeed(speed);
-                                setState(() => _currentSpeed = speed);
                                 Navigator.pop(context);
                               },
                             );
@@ -131,6 +138,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
   }
 
   bool _onPlayerScroll(ScrollNotification n) {
+    // jumpTo below reports scroll ends of its own; sideways lists don't count.
+    if (_closing || _jumping || n.metrics.axis != Axis.vertical) return false;
     if (n is OverscrollNotification && n.dragDetails != null && n.overscroll < 0) {
       setState(() => _dragOffset += -n.overscroll);
     } else if (n is ScrollUpdateNotification && n.dragDetails != null && _dragOffset > 0) {
@@ -138,12 +147,14 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
       final delta = n.scrollDelta ?? 0;
       if (delta > 0) {
         setState(() => _dragOffset = (_dragOffset - delta).clamp(0.0, double.infinity));
+        _jumping = true;
         _scrollController.jumpTo(0);
+        _jumping = false;
       }
     } else if (n is ScrollEndNotification && _dragOffset > 0) {
       final v = n.dragDetails?.primaryVelocity ?? 0;
       if (_dragOffset > 120 || v > 800) {
-        Navigator.pop(context);
+        _close();
       } else {
         setState(() => _dragOffset = 0);
       }
@@ -153,6 +164,10 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The last audio ended: close instead of showing an empty player.
+    ref.listen(currentAudioProvider, (previous, next) {
+      if (previous != null && next == null && (ModalRoute.of(context)?.isCurrent ?? false)) _close();
+    });
     final currentAudio = ref.watch(currentAudioProvider);
     final audioService = ref.watch(audioServiceProvider);
     final positionAsync = ref.watch(audioPositionProvider);
@@ -306,14 +321,17 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen> {
                                         color: Colors.white.withOpacity(0.25),
                                         width: 1),
                                   ),
-                                  child: Text(
-                                    _currentSpeed == 1.0
-                                        ? '1×'
-                                        : '$_currentSpeed×',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
-                                      color: DesignTokens.getTextPrimary(brightness),
+                                  // The player's own speed: it stays when this screen is closed.
+                                  child: StreamBuilder<double>(
+                                    stream: ref.read(audioServiceProvider).player.speedStream,
+                                    initialData: ref.read(audioServiceProvider).player.speed,
+                                    builder: (context, snap) => Text(
+                                      snap.data == 1.0 ? '1×' : '${snap.data}×',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                        color: DesignTokens.getTextPrimary(brightness),
+                                      ),
                                     ),
                                   ),
                                 ),

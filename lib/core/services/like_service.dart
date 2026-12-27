@@ -48,7 +48,8 @@ class LikeService {
       return LikeState(liked: liked, likeCount: count);
     } catch (e) {
       debugPrint('[LikeService] getLikeState error: $e');
-      return const LikeState(liked: false, likeCount: 0);
+      // Not "0 likes": tapping would then remove an existing like.
+      rethrow;
     }
   }
 

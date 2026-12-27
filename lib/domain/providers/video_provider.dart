@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jugendkompass_app/domain/providers/current_day_provider.dart';
 import 'package:jugendkompass_app/data/models/video_model.dart';
 import 'package:jugendkompass_app/data/repositories/video_repository.dart';
 import 'package:jugendkompass_app/domain/providers/supabase_provider.dart';
@@ -12,6 +13,7 @@ final videoRepositoryProvider = Provider<VideoRepository>((ref) {
 
 /// Videos list provider - returns localized videos based on current language
 final videosListProvider = FutureProvider<List<VideoModel>>((ref) async {
+  ref.watch(currentDayProvider); // new day, new content
   final repository = ref.watch(videoRepositoryProvider);
   final language = ref.watch(languageProvider).locale.languageCode;
   return repository.getVideoListLocalized(language, limit: 100);

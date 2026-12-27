@@ -57,7 +57,11 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getKeys().difference({'device_id'}),
-        {'language', 'notifications_enabled', 'analytics_install_tracked'});
+        {
+      'language', 'notifications_enabled', 'analytics_install_tracked',
+      // Offline here: the old device still has to be signed off on the server.
+      'device_unregister_pending',
+    });
     expect(prefs.getString('language'), 'ru');
     expect(prefs.getBool('notifications_enabled'), isFalse);
     expect(prefs.getString('device_id'), isNot('12345678-abcd'));

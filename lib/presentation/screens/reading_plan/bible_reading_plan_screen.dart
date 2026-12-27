@@ -348,7 +348,7 @@ class _PlanViewState extends ConsumerState<_PlanView> {
                 opacity: a,
                 child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(a), child: child),
               ),
-              child: _KeyVerseCard(key: ValueKey('${plan.id}-$viewedDay'), chapters: day.chapters),
+              child: _KeyVerseCard(key: ValueKey('${plan.id}-$viewedDay-${day.chapters.map((c) => '${c.book}.${c.chapter}').join('_')}'), chapters: day.chapters),
             ),
           ),
         ),
@@ -603,7 +603,10 @@ class _KeyVerseCardState extends ConsumerState<_KeyVerseCard> {
     final cached = BibleTextService.instance.cached(k.book, k.chapter);
     return _text = cached != null
         ? SynchronousFuture(_pick(cached, k.verse))
-        : BibleTextService.instance.chapter(k.book, k.chapter).then((v) => _pick(v, k.verse));
+        : BibleTextService.instance.chapter(k.book, k.chapter).then<String?>((v) => _pick(v, k.verse)).catchError((Object _) {
+            _text = null; // offline: try again on the next build
+            return null;
+          });
   }
 
   @override

@@ -206,7 +206,7 @@ sudo bash scripts/rotate-service-key.sh show     # neuen Key für GitLab/GitHub 
 1. Firebase Console → Projekteinstellungen → Dienstkonten → „Neuen privaten Schlüssel generieren“.
 2. In `functions.env` `FCM_SERVICE_ACCOUNT_JSON` (`jq -c .`) und `FCM_PRIVATE_KEY` (`jq .private_key`) ersetzen.
 3. `sudo bash scripts/rotate-service-key.sh check` listet Functions mit fest eingetragenem Schlüssel;
-   diese durch die Fassung aus dem Repo ersetzen (GitLab-Job `backend:functions` oder `apply-functions.sh`).
+   diese durch die Fassung aus dem Repo ersetzen (GitLab-Job `backend:functions`).
 4. `docker compose restart functions`, Test-Push senden.
 5. Erst dann in der Google Cloud Console (IAM → Dienstkonten → firebase-adminsdk-… → Schlüssel)
    den alten Schlüssel löschen.

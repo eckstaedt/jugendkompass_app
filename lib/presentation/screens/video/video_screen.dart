@@ -75,7 +75,7 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
               child: videosAsync.when(
                 data: (videos) {
                   // Sort videos by createdAt descending (newest first)
-                  final sortedVideos = videos..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+                  final sortedVideos = [...videos]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
                   // Filter by search query
                   final filteredVideos = _searchQuery.isEmpty
@@ -92,7 +92,10 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
                     );
                   }
 
-                  return GridView.builder(
+                  return RefreshIndicator(
+                    onRefresh: () => ref.refresh(videosListProvider.future),
+                    child: GridView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(20, 16, 20,
                       ref.watch(currentAudioProvider) != null
                           ? DesignTokens.overlayPaddingWithMiniPlayer
@@ -110,6 +113,7 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
                         video: video,
                       );
                     },
+                    ),
                   );
                 },
                 loading: () => const VideoListSkeleton(),

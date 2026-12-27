@@ -198,17 +198,21 @@ class AudioPlayerScreen extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text('${translate('Wiedergabegeschwindigkeit')}: '),
-                          SegmentedButton<double>(
-                            segments: const [
-                              ButtonSegment(value: 0.75, label: Text('0.75x')),
-                              ButtonSegment(value: 1.0, label: Text('1x')),
-                              ButtonSegment(value: 1.25, label: Text('1.25x')),
-                              ButtonSegment(value: 1.5, label: Text('1.5x')),
-                            ],
-                            selected: {audioService.player.speed},
-                            onSelectionChanged: (Set<double> newSelection) {
-                              audioService.setSpeed(newSelection.first);
-                            },
+                          StreamBuilder<double>(
+                            stream: audioService.player.speedStream,
+                            initialData: audioService.player.speed,
+                            builder: (context, snap) => SegmentedButton<double>(
+                              segments: const [
+                                ButtonSegment(value: 0.75, label: Text('0.75x')),
+                                ButtonSegment(value: 1.0, label: Text('1x')),
+                                ButtonSegment(value: 1.25, label: Text('1.25x')),
+                                ButtonSegment(value: 1.5, label: Text('1.5x')),
+                              ],
+                              selected: {snap.data ?? 1.0},
+                              onSelectionChanged: (Set<double> newSelection) {
+                                audioService.setSpeed(newSelection.first);
+                              },
+                            ),
                           ),
                         ],
                       ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:jugendkompass_app/data/services/offline_article_service.dart';
 import 'package:jugendkompass_app/core/utils/localized_format.dart';
 import 'package:jugendkompass_app/domain/providers/post_provider.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/swipe_pager.dart';
@@ -48,6 +50,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(OfflineArticleService.instance.remember(widget.post));
     // Mark post as read when screen opens
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(readHistoryProvider.notifier).markAsRead(

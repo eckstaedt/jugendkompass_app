@@ -82,13 +82,16 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
     if (state == AppLifecycleState.resumed) _check();
   }
 
+  /// Closed since the app started: not again on every return to the app.
+  final _closed = <String>{};
+
   Future<void> _check() async {
     if (_checking || _announcement != null) return;
     _checking = true;
     try {
       final language = ref.read(languageProvider).locale.languageCode;
       final a = await _repository.fetchAnnouncementToShow(language);
-      if (!mounted || a == null) return;
+      if (!mounted || a == null || _closed.contains(a.id)) return;
       await _show(a, update: false);
     } finally {
       _checking = false;
@@ -125,6 +128,7 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
   Future<void> _dismiss() async {
     final a = _announcement;
     if (a == null) return;
+    _closed.add(a.id);
     setState(() => _announcement = null);
     FeedbackPrompt.announcementVisible.value = false;
     if (a.showOnce) await _repository.markDismissed(a.id);

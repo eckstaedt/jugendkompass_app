@@ -315,10 +315,10 @@ class DeepLinkService {
     // Fetch message data by content_id (not by message id)
     // Shared links normally carry the content_id, but fall back to the
     // message's own id (used when a message has no content row).
-    var message = await readFresh(ref, messageByContentIdProvider(contentId));
-    if (message == null && int.tryParse(contentId) != null) {
-      message = await readFresh(ref, messageDetailProvider(contentId));
-    }
+    // A number is never a content_id: the database would refuse it.
+    final message = int.tryParse(contentId) != null
+        ? await readFresh(ref, messageDetailProvider(contentId))
+        : await readFresh(ref, messageByContentIdProvider(contentId));
 
     if (message == null) {
       debugPrint('[DeepLink] Message not found for contentId: $contentId');
@@ -331,7 +331,7 @@ class DeepLinkService {
     debugPrint('[DeepLink] Pushing MessageDetailScreen');
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => MessageDetailScreen(message: message!),
+        builder: (context) => MessageDetailScreen(message: message),
       ),
     );
   }

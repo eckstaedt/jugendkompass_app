@@ -75,8 +75,11 @@ class _AppState extends ConsumerState<App> {
     _appLinks = AppLinks();
 
     // Handle link that launched the app (cold start)
+    Uri? startLink;
+    final started = DateTime.now();
     try {
       final initialLink = await _appLinks!.getInitialLink();
+      startLink = initialLink;
       if (initialLink != null) {
         debugPrint('[App] Initial deep link: $initialLink');
         _handleDeepLink(initialLink);
@@ -89,6 +92,10 @@ class _AppState extends ConsumerState<App> {
     _linkSubscription = _appLinks!.uriLinkStream.listen(
       (uri) {
         debugPrint('[App] Deep link received: $uri');
+        // The stream may repeat the start link right away; later it is a new tap.
+        final repeated = uri == startLink && DateTime.now().difference(started).inSeconds < 3;
+        startLink = null;
+        if (repeated) return;
         _handleDeepLink(uri);
       },
       onError: (err) {

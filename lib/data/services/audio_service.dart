@@ -6,6 +6,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:jugendkompass_app/data/models/audio_model.dart';
 import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'dart:async';
 
 class AudioService {
@@ -31,6 +32,13 @@ class AudioService {
   AudioService._() {
     _player = AudioPlayer();
     _player.positionStream.listen(_savePosition);
+    // Connection lost: just_audio would stay on "loading" forever. Stopping
+    // keeps the position, and the next play loads the audio again from there.
+    _player.playbackEventStream.listen((_) {}, onError: (Object e, StackTrace _) {
+      if (e is PlatformException && e.code == 'abort') return;
+      debugPrint('[AudioService] Playback error: $e');
+      _player.stop();
+    });
     _setupPlayerStateListener();
     _setupCurrentIndexListener();
   }
@@ -175,6 +183,8 @@ class AudioService {
       );
       await _resume();
       await _player.play();
+    } on PlayerInterruptedException {
+      return; // another audio was started meanwhile
     } catch (e) {
       throw Exception('Fehler beim Abspielen: $e');
     }
@@ -199,10 +209,13 @@ class AudioService {
     _playlist = ConcatenatingAudioSource(children: sources);
 
     try {
-      await _player.setAudioSource(_playlist!, initialIndex: startIndex);
-      await _resume();
+      // Read before loading: the first position event would overwrite it.
+      final start = await savedPosition(audios[startIndex]);
+      await _player.setAudioSource(_playlist!, initialIndex: startIndex, initialPosition: start);
       await _player.play();
       debugPrint('[AudioService] Queue loaded and playing');
+    } on PlayerInterruptedException {
+      return; // another audio was started meanwhile
     } catch (e) {
       debugPrint('[AudioService] Error loading queue: $e');
       throw Exception('Fehler beim Laden der Wiedergabeliste: $e');

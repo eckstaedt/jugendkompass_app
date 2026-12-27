@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:jugendkompass_app/domain/providers/current_day_provider.dart';
 import 'package:jugendkompass_app/data/models/audio_model.dart';
 import 'package:jugendkompass_app/data/models/read_history_item_model.dart';
 import 'package:jugendkompass_app/data/repositories/audio_repository.dart';
@@ -100,6 +101,7 @@ final webMediaSessionHandlerProvider = Provider<WebMediaSessionHandler>((ref) {
 });
 
 final audioListProvider = FutureProvider<List<AudioModel>>((ref) async {
+  ref.watch(currentDayProvider); // new day, new content
   final repository = ref.watch(audioRepositoryProvider);
   final language = ref.watch(languageProvider).locale.languageCode;
   return await repository.getAudioListLocalized(language);

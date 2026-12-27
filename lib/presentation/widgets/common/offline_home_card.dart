@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
-import 'package:jugendkompass_app/presentation/widgets/common/offline_audios_button.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/offline_buttons.dart';
 
 /// Startseite ohne Internet: statt Fehlermeldungen eine ruhige Karte mit Vers,
 /// „Erneut versuchen“ und – falls vorhanden – dem Weg zu den offline gespeicherten Audios.
@@ -53,7 +53,7 @@ class OfflineHomeCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 22),
-          const OfflineAudiosButton(),
+          const OfflineButtons(),
           OutlinedButton.icon(
             onPressed: onRetry,
             icon: const Icon(Icons.refresh_rounded, size: 18),

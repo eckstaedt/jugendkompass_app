@@ -4,6 +4,7 @@ import 'package:jugendkompass_app/data/models/post_model.dart';
 import 'package:jugendkompass_app/data/models/video_model.dart';
 import 'package:jugendkompass_app/data/models/message_model.dart';
 import 'package:jugendkompass_app/data/models/poll_model.dart';
+import 'package:jugendkompass_app/domain/providers/current_day_provider.dart';
 import 'package:jugendkompass_app/domain/providers/post_provider.dart';
 import 'package:jugendkompass_app/domain/providers/video_provider.dart';
 import 'package:jugendkompass_app/domain/providers/message_provider.dart';
@@ -168,6 +169,7 @@ final recommendedContentProvider = FutureProvider<List<RecommendedItem>>((ref) a
 /// Paginated content provider - fetches all content (posts, videos, messages, polls) sorted by date
 /// Returns batches of items. Parameter is the page number (0-indexed).
 final paginatedContentProvider = FutureProvider.family<List<RecommendedItem>, int>((ref, page) async {
+  ref.watch(currentDayProvider); // new day, new content
   try {
     final language = ref.watch(languageProvider).locale.languageCode;
 

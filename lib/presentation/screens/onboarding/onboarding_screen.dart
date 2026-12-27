@@ -6,9 +6,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
-import 'package:jugendkompass_app/core/services/fcm_service.dart'
-    if (dart.library.html) 'package:jugendkompass_app/stubs/fcm_service_stub.dart';
-import 'package:jugendkompass_app/core/services/device_registration_service.dart';
 import 'package:jugendkompass_app/domain/providers/audio_player_provider.dart';
 import 'package:jugendkompass_app/domain/providers/profile_provider.dart';
 import 'package:jugendkompass_app/domain/providers/string_translator_provider.dart';
@@ -29,6 +26,7 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final TextEditingController _nameController = TextEditingController();
   bool _isValid = false;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -52,7 +50,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _onSubmit() async {
-    if (!_isValid) return;
+    if (!_isValid || _submitting) return;
+    setState(() => _submitting = true);
 
     final name = _nameController.text.trim();
 
@@ -96,36 +95,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
+  /// Waits only for the system question. Token and registration go on in the
+  /// background: on a bad connection they take a while.
   Future<void> _requestNotificationPermission() async {
+    final notifications = ref.read(notificationsProvider.notifier);
     try {
-      // Initialize FCM and request permission
-      await FCMService().init();
-
-      // Check if permission was granted
-      final settings = await FirebaseMessaging.instance.getNotificationSettings();
+      final settings = await FirebaseMessaging.instance.requestPermission();
       final granted = settings.authorizationStatus == AuthorizationStatus.authorized ||
-                     settings.authorizationStatus == AuthorizationStatus.provisional;
-
-      if (granted) {
-        // Update local preferences
-        await UserPreferencesService.instance.setNotificationsEnabled(true);
-        await UserPreferencesService.instance.setVerseNotificationsEnabled(true);
-        await UserPreferencesService.instance.setNewContentNotificationsEnabled(true);
-
-        // Update providers to reflect the enabled state
-        ref.read(notificationsProvider.notifier).update(true);
-
-        // Register device
-        final prefs = UserPreferencesService.instance;
-        await DeviceRegistrationService.instance.register(
-          verseNotifications: true,
-          contentNotifications: true,
-          notificationHour: prefs.getNotificationHour(),
-          notificationMinute: prefs.getNotificationMinute(),
-          language: prefs.getLanguage(),
-          timezone: prefs.getTimezone(),
-        );
+          settings.authorizationStatus == AuthorizationStatus.provisional;
+      if (!granted) {
+        await UserPreferencesService.instance.setNotificationsEnabled(false);
+        return;
       }
+      await UserPreferencesService.instance.setNotificationsEnabled(true);
+      unawaited(notifications.update(true));
     } catch (e) {
       debugPrint('Notification permission request error: $e');
     }
@@ -274,7 +257,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         width: double.infinity,
                         // no red glow behind the button
                         child: FilledButton(
-                          onPressed: _isValid ? _onSubmit : null,
+                          onPressed: _isValid && !_submitting ? _onSubmit : null,
                           style: FilledButton.styleFrom(
                             backgroundColor: DesignTokens.primaryRed,
                             foregroundColor: Colors.white,

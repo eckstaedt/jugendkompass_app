@@ -170,4 +170,20 @@ void main() {
     }
     expect(outcome, isNot(isA<TimeoutException>()));
   }, timeout: const Timeout(Duration(seconds: 40)));
+
+  test('a finished plan is over: no more reminders or "read today"', () async {
+    SharedPreferences.setMockInitialValues({});
+    await UserPreferencesService.instance.init();
+    final service = BibleReadingPlanService.instance;
+    final BiblePlan plan = BiblePlanCatalog.plans.firstWhere((p) => p.fixedStart == null && p.totalDays < 60);
+    await service.activate(plan.id);
+    expect(service.isOver(plan), isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    final key = prefs.getKeys().firstWhere((k) => DateTime.tryParse('${prefs.get(k)}') != null);
+    final now = DateTime.now();
+    await prefs.setString(key, DateTime(now.year, now.month, now.day - plan.totalDays + 1).toIso8601String());
+    expect(service.isOver(plan), isFalse, reason: 'last day');
+    await prefs.setString(key, DateTime(now.year, now.month, now.day - plan.totalDays).toIso8601String());
+    expect(service.isOver(plan), isTrue);
+  });
 }

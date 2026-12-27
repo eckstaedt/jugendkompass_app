@@ -3,6 +3,7 @@ import '../../data/models/edition_model.dart';
 import '../../data/models/post_model.dart';
 import '../../data/models/audio_model.dart';
 import '../../data/repositories/edition_repository.dart';
+import 'current_day_provider.dart';
 import 'supabase_provider.dart';
 import 'language_provider.dart';
 
@@ -14,6 +15,7 @@ final editionRepositoryProvider = Provider<EditionRepository>((ref) {
 
 /// All editions provider - returns localized editions based on current language
 final editionsListProvider = FutureProvider<List<EditionModel>>((ref) async {
+  ref.watch(currentDayProvider); // new day, new content
   final repository = ref.watch(editionRepositoryProvider);
   final language = ref.watch(languageProvider).locale.languageCode;
   return repository.getAllEditionsLocalized(language);

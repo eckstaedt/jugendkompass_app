@@ -25,7 +25,13 @@ class LikeButton extends ConsumerWidget {
 
     return likeAsync.when(
       loading: () => const _LikeButtonShell(liked: false, count: 0, loading: true),
-      error: (_, _) => const SizedBox.shrink(),
+      // Offline: no number; a tap loads it again.
+      error: (_, _) => _LikeButtonShell(
+        liked: false,
+        count: 0,
+        loading: false,
+        onTap: () => ref.invalidate(likeProvider(key)),
+      ),
       data: (state) => _LikeButtonShell(
         liked: state.liked,
         count: state.likeCount,

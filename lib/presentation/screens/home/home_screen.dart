@@ -45,6 +45,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _initialLoaded = false;
   bool _loadFailed = false;
 
+  /// Grows with every refresh: results of an older load are ignored.
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -65,9 +68,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
 
     final page = _currentPage;
+    final generation = _generation;
     try {
       final items = await ref.read(paginatedContentProvider(page).future);
-      if (mounted) {
+      if (mounted && generation == _generation) {
         setState(() {
           for (final item in items) {
             // Use composite key (type + id) to avoid cross-type collisions
@@ -85,7 +89,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && generation == _generation) {
         // Forget the failed attempt, otherwise every retry gets the old error.
         ref.invalidate(paginatedContentProvider(page));
         setState(() {
@@ -101,7 +105,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.invalidate(dailyVerseProvider);
     ref.invalidate(dailyImpulsesProvider);
     final oldPage = _currentPage;
+    _generation++;
     setState(() {
+      // A load cancelled by the invalidate below never comes back.
+      _isLoadingMore = false;
       _allContent.clear();
       _seenIds.clear();
       _currentPage = 0;
@@ -552,7 +559,7 @@ class _BibleReadingPlanButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(biblePlanProvider);
-    final doneToday = state.plan != null && state.isDayDone(state.todayDay);
+    final doneToday = state.plan != null && !state.isOver && state.isDayDone(state.todayDay);
     return Stack(
       clipBehavior: Clip.none,
       children: [

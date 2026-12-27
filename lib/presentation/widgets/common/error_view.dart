@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
-import 'package:jugendkompass_app/presentation/widgets/common/offline_audios_button.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/offline_buttons.dart';
 
 class ErrorView extends StatelessWidget {
   final String message;
@@ -48,7 +48,7 @@ class ErrorView extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 20),
-              const OfflineAudiosButton(),
+              const OfflineButtons(),
               if (onRetry != null) ...[
                 TextButton.icon(
                   onPressed: onRetry,

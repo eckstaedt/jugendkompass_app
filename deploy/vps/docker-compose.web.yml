@@ -4,7 +4,7 @@
 #   cd /docker/jugendkompass && docker compose -f docker-compose.web.yml up -d
 #
 # Variablen kommen aus .env (Symlink auf jugendkompass.env, von setup.sh angelegt).
-# Inhalte liegen in ./sites/{www,admin,translate} und werden per CI (rsync) befüllt.
+# Inhalte liegen in ./sites/{www,admin,translate} und werden per CI (scripts/jugendkompass-deploy) befüllt.
 
 name: jugendkompass-web
 

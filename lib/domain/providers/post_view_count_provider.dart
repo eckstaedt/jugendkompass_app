@@ -14,7 +14,7 @@ import 'package:jugendkompass_app/domain/providers/supabase_provider.dart';
 /// The [contentId] parameter is the post's own UUID (= `posts.id`), which is
 /// what [ContentInteractionService] stores in `content_interactions.content_id`.
 final postViewCountProvider =
-    StreamProvider.family<int, String>((ref, contentId) {
+    StreamProvider.autoDispose.family<int, String>((ref, contentId) {
   final supabase = ref.read(supabaseProvider);
   final controller = StreamController<int>();
 

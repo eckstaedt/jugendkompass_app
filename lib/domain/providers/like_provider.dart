@@ -8,11 +8,11 @@ typedef LikeKey = ({String id, String type});
 
 /// Provider family: one notifier per (contentId, contentType) pair.
 final likeProvider =
-    AsyncNotifierProvider.family<LikeNotifier, LikeState, LikeKey>(
+    AsyncNotifierProvider.autoDispose.family<LikeNotifier, LikeState, LikeKey>(
   LikeNotifier.new,
 );
 
-class LikeNotifier extends FamilyAsyncNotifier<LikeState, LikeKey> {
+class LikeNotifier extends AutoDisposeFamilyAsyncNotifier<LikeState, LikeKey> {
   @override
   Future<LikeState> build(LikeKey arg) {
     return LikeService.instance.getLikeState(arg.id, arg.type);
@@ -22,6 +22,8 @@ class LikeNotifier extends FamilyAsyncNotifier<LikeState, LikeKey> {
   Future<void> toggle() async {
     final current = state.valueOrNull;
     if (current == null) return;
+    // Finish the request even when the page is closed.
+    final link = ref.keepAlive();
 
     // Optimistic update
     final optimistic = LikeState(
@@ -37,6 +39,8 @@ class LikeNotifier extends FamilyAsyncNotifier<LikeState, LikeKey> {
     } catch (_) {
       // Roll back
       state = AsyncData(current);
+    } finally {
+      link.close();
     }
   }
 }

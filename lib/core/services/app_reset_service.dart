@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/data/services/offline_article_service.dart';
 import 'package:jugendkompass_app/domain/providers/feedback_threads_provider.dart';
 import 'package:jugendkompass_app/domain/providers/bottom_nav_provider.dart';
 import 'dart:async';
@@ -26,7 +27,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 ///
 /// Everything the app remembers lives in three places, and all three have to
 /// go: SharedPreferences (cleared as a whole, so new keys are covered), files
-/// (offline audios) and what services/providers keep in memory. A new provider
+/// (offline audios and articles) and what services/providers keep in memory. A new provider
 /// or service that caches user data must be added to [_forgetInMemory].
 ///
 /// Kept on purpose: the app language (the start screen has no language choice)
@@ -47,6 +48,7 @@ class AppResetService {
       AudioService.instance.clearQueue();
     });
     await _try('offline audios', OfflineAudioService.instance.removeAll);
+    await _try('offline articles', OfflineArticleService.instance.removeAll);
     // Server (needs the old device id, so before clearing).
     await _try('profile', () async {
       final userId = Supabase.instance.client.auth.currentUser?.id;
@@ -54,7 +56,12 @@ class AppResetService {
     });
     await _try('push', DeviceRegistrationService.instance.unregister);
 
+    final unregisterLater = prefs.getStringList(DeviceRegistrationService.pendingUnregisterKey);
+
     await prefs.clearAll();
+    if (unregisterLater.isNotEmpty) {
+      await prefs.setStringList(DeviceRegistrationService.pendingUnregisterKey, unregisterLater);
+    }
     await prefs.setLanguage(language);
     if (installTracked != null) await prefs.setBool(_keepInstallFlag, installTracked);
     // Explicitly off: the system permission survives, the consent does not.

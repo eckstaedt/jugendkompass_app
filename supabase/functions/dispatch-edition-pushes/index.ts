@@ -265,7 +265,8 @@ const tokens = await allDeviceTokens(supabase, "content");
           const r = await sendFcm((t as any).fcm_token, title || "Jugendkompass", body, {
             type: "edition",
             contentType: "edition",
-            contentId: ed.content_id ?? ed.id,
+            // The edition id: older apps look it up only by this.
+            contentId: ed.id,
             content_id: ed.content_id ?? "",
             entity_id: ed.id,
             language: lang,

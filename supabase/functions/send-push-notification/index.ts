@@ -364,6 +364,14 @@ async function getAccessToken(sa: ServiceAccountKey): Promise<string> {
 // ─── Main ───────────────────────────────────────────────────────────────────
 
 serve(async (req) => {
+  // Only the server itself: the text goes to every device.
+  const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!bearer || bearer !== Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
   try {
     // Parse the request payload
     const payload: ManualTriggerPayload = await req.json();

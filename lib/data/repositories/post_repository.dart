@@ -155,11 +155,14 @@ class PostRepository {
 
       final rows = (response as List)
           .map((json) => Map<String, dynamic>.from(json as Map))
-          .skip(offset)
-          .take(limit)
-          .toList();
+          .toList()
+        // The database function returns no fixed order; pages need one.
+        ..sort((a, b) {
+          final byDate = '${b['created_at'] ?? ''}'.compareTo('${a['created_at'] ?? ''}');
+          return byDate != 0 ? byDate : '${a['id']}'.compareTo('${b['id']}');
+        });
 
-      final localized = await _localize(rows, language);
+      final localized = await _localize(rows.skip(offset).take(limit).toList(), language);
       return localized.map(PostModel.fromJson).toList();
     } catch (e) {
       throw Exception('Fehler beim Laden der lokalisierten Posts: $e');
@@ -189,7 +192,9 @@ class PostRepository {
           .from(SupabaseConstants.postsTable)
           .select()
           .eq('edition_id', editionId)
-          .order('id', ascending: false);
+          // Same order as the list in the edition (EditionRepository).
+          .order('created_at', ascending: true)
+          .order('id', ascending: true);
       final rows = (response as List).map((json) => Map<String, dynamic>.from(json as Map)).toList();
       final localized = await _localize(rows, language);
       return localized.map(PostModel.fromJson).toList();

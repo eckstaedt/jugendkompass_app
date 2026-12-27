@@ -2,6 +2,8 @@ import 'package:jugendkompass_app/core/config/app_fonts.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:uuid/uuid.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/utils/snackbar_utils.dart';
 import 'package:jugendkompass_app/domain/providers/string_translator_provider.dart';
@@ -62,14 +64,31 @@ class _SubscriptionFormScreenState
     return null;
   }
 
+  final _orderId = const Uuid().v4();
+
+  /// Replaces the form in the stack.
+  void _showSuccess() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => OrderSuccessScreen(pickup: _shippingMethod == 'pickup')),
+    );
+  }
+
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final invalid = _formKey.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      Scrollable.ensureVisible(invalid.first.context,
+          alignment: 0.2, duration: const Duration(milliseconds: 300));
+      return;
+    }
     setState(() => _isSubmitting = true);
 
     try {
       final supabase = ref.read(supabaseProvider);
 
       await supabase.from('subscriptions').insert({
+        // Same id on a retry: no second order when only the answer got lost.
+        'id': _orderId,
         'first_name': _firstNameCtrl.text.trim(),
         'last_name': _lastNameCtrl.text.trim(),
         'email': _emailCtrl.text.trim(),
@@ -85,13 +104,13 @@ class _SubscriptionFormScreenState
       });
 
       if (mounted) {
-        // Navigate to success screen, replacing the form in the stack
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => OrderSuccessScreen(pickup: _shippingMethod == 'pickup')),
-        );
+        _showSuccess();
       }
     } catch (e) {
+      if (e is PostgrestException && e.code == '23505') {
+        if (mounted) _showSuccess();
+        return;
+      }
       if (mounted) {
         SnackBarUtils.showError(
           context,
@@ -164,13 +183,17 @@ class _SubscriptionFormScreenState
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
+        // Not a ListView: that one drops fields that are scrolled away, and
+        // dropped fields are not checked.
+        child: SingleChildScrollView(
           padding: EdgeInsets.only(
             left: DesignTokens.paddingHorizontal,
             right: DesignTokens.paddingHorizontal,
             top: 8,
             bottom: DesignTokens.overlayPaddingBase + 24,
           ),
+          child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // ── Intro ────────────────────────────────────────────────
             const SizedBox(height: 8),
@@ -350,6 +373,7 @@ class _SubscriptionFormScreenState
               textAlign: TextAlign.center,
             ),
           ],
+          ),
         ),
       ),
     );

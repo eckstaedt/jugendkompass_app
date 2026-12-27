@@ -230,6 +230,11 @@ class UserPreferencesService {
   }
 
   // Clear all data
+  List<String> getStringList(String key) => _prefs.getStringList(key) ?? const [];
+  Future<void> setStringList(String key, List<String> value) async {
+    await _prefs.setStringList(key, value);
+  }
+
   Future<void> clearAll() async {
     await _prefs.clear();
   }

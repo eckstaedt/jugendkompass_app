@@ -1,0 +1,145 @@
+#!/bin/bash
+# Web-VPS 152.53.159.57: /usr/local/bin/jugendkompass-deploy
+# Erzwungener Befehl des GitLab-CI-Schlüssels von Jugendkompass (Rudi, 27.12.2026).
+# Der Schlüssel kann nur diese Aufträge starten, eine Shell gibt es nicht:
+#   pruefen                       Zugang testen, letzte Auslieferungen zeigen
+#   web admin|www|translate <commit>   tar(.gz) der gebauten Seite auf stdin
+#   functions <commit>            tar(.gz) mit einem Ordner je Function auf stdin, nur geänderte werden ersetzt
+#   migration <datei.sql>         SQL auf stdin, läuft einmal je Dateiname
+# Vor jeder Änderung entsteht eine Sicherung; klappt die Prüfung danach nicht, geht es zurück.
+set -euo pipefail
+umask 022
+trap '' HUP PIPE
+exec 9>/run/jugendkompass-deploy.lock
+flock -w 300 9 || { echo "Ein anderer Lauf ist noch nicht fertig" >&2; exit 1; }
+
+R=/docker/jugendkompass
+S=$R/backups
+FN=$R/supabase/volumes/functions
+LOG=$S/auslieferungen.tsv
+LISTE=$S/migrationen.tsv
+ZEIT=$(date +%Y%m%d-%H%M%S)
+T=$(mktemp -d "$R/.auslieferung.XXXXXX")
+trap 'rm -rf "$T"' EXIT
+
+fehler() { echo "FEHLER: $*" >&2; exit 1; }
+hilfe() { echo "Aufruf: pruefen | web admin|www|translate <commit> | functions <commit> | migration <JJJJMMTThhmmss_name.sql>" >&2; exit 2; }
+melden() { printf '%s\t%s\t%s\n' "$(date '+%F %T')" "$1" "$2" >> "$LOG"; }
+aufraeumen() { ls -1t "$S"/$1 2>/dev/null | tail -n +6 | xargs -r -d '\n' rm -f; }
+
+paket() { # stdin nach $T/neu, nur einfache Dateien und Ordner
+    head -c 314572801 > "$T/paket"
+    [ -s "$T/paket" ] || fehler "Es kam kein Paket auf stdin an"
+    [ "$(stat -c %s "$T/paket")" -le 314572800 ] || fehler "Paket größer als 300 MB"
+    mkdir "$T/neu"
+    tar -xf "$T/paket" --no-same-owner --no-same-permissions -C "$T/neu" || fehler "Paket ist kein lesbares tar"
+    [ -z "$(find "$T/neu" ! -type d ! -type f -print -quit)" ] || fehler "Links und Sonderdateien sind im Paket nicht erlaubt"
+    [ -z "$(find "$T/neu" -type f -links +1 -print -quit)" ] || fehler "Harte Links sind im Paket nicht erlaubt"
+    chmod -R u=rwX,go=rX "$T/neu"
+}
+
+seite_ok() {
+    for _ in 1 2 3 4 5; do
+        [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' --resolve "$1.jugendkompass.com:443:127.0.0.1" "https://$1.jugendkompass.com/")" = 200 ] && return 0
+        sleep 2
+    done
+    return 1
+}
+
+functions_ok() {
+    for _ in $(seq 45); do
+        sleep 2
+        [ "$(docker inspect -f '{{.State.Health.Status}}' jk-functions 2>/dev/null)" = healthy ] && return 0
+    done
+    return 1
+}
+
+web() {
+    local name=$1 stand=$2 ziel=$R/sites/$1 pflicht f
+    case "$name" in
+        admin) pflicht="index.html" ;;
+        www) pflicht="index.html main.dart.js api/share.js .well-known" ;;
+        translate) pflicht="index.html app.js config.js" ;;
+    esac
+    paket
+    for f in $pflicht; do [ -e "$T/neu/$f" ] || fehler "$f fehlt im Paket – nichts geändert"; done
+    tar -czf "$S/sites-$name-$ZEIT.tar.gz" -C "$ziel" .
+    rsync -a --delete-after --delay-updates "$T/neu/" "$ziel/"
+    if ! seite_ok "$name"; then
+        mkdir "$T/alt"; tar -xzf "$S/sites-$name-$ZEIT.tar.gz" -C "$T/alt"
+        rsync -a --delete-after "$T/alt/" "$ziel/"
+        fehler "$name.jugendkompass.com antwortet nicht mit 200 – alter Stand ist zurück"
+    fi
+    aufraeumen "sites-$name-*.tar.gz"
+    melden "web $name" "$stand"
+    echo "$name.jugendkompass.com ausgeliefert ($stand)"
+}
+
+functions() {
+    local stand=$1 d name gefunden='' namen=()
+    paket
+    for d in "$T"/neu/*; do
+        [ -d "$d" ] || continue
+        name=$(basename "$d")
+        [[ $name =~ ^[a-z0-9_][a-z0-9_-]*$ ]] || fehler "Ordnername nicht erlaubt: $name"
+        # main verteilt die Aufrufe und prüft die Anmeldung, das gehört zum Server
+        case "$name" in main|hello) echo "übersprungen: $name"; continue ;; esac
+        [ "$name" = _shared ] || [ -f "$d/index.ts" ] || fehler "$name/index.ts fehlt – nichts geändert"
+        gefunden=1
+        diff -rq "$d" "$FN/$name" >/dev/null 2>&1 || namen+=("$name")
+    done
+    [ -n "$gefunden" ] || fehler "Keine Function im Paket (erwartet: ein Ordner je Function)"
+    [ ${#namen[@]} -gt 0 ] || { echo "Functions sind schon auf diesem Stand, nichts zu tun"; return 0; }
+    tar -czf "$S/functions-$ZEIT.tar.gz" -C "$FN" .
+    for name in "${namen[@]}"; do
+        mkdir -p "$FN/$name"
+        rsync -a --delete "$T/neu/$name/" "$FN/$name/"
+    done
+    docker restart jk-functions >/dev/null
+    if ! functions_ok; then
+        mkdir "$T/alt"; tar -xzf "$S/functions-$ZEIT.tar.gz" -C "$T/alt"
+        rsync -a --delete "$T/alt/" "$FN/"
+        docker restart jk-functions >/dev/null
+        fehler "Functions starten nicht – alter Stand ist zurück"
+    fi
+    aufraeumen "functions-*.tar.gz"
+    melden functions "$stand"
+    echo "Functions ausgeliefert ($stand): ${namen[*]}"
+}
+
+migration() {
+    local datei=$1 summe alt k
+    head -c 5242881 > "$T/m.sql"
+    [ -s "$T/m.sql" ] || fehler "Es kam kein SQL auf stdin an"
+    [ "$(stat -c %s "$T/m.sql")" -le 5242880 ] || fehler "SQL größer als 5 MB"
+    touch "$LISTE"
+    summe=$(sha256sum "$T/m.sql" | cut -d' ' -f1)
+    alt=$(awk -F'\t' -v d="$datei" '$2==d {print $3}' "$LISTE" | tail -1)
+    if [ -n "$alt" ]; then
+        [ "$alt" = "$summe" ] || fehler "$datei lief schon mit anderem Inhalt – bitte eine neue Migration anlegen"
+        echo "$datei lief schon, nichts zu tun"; return 0
+    fi
+    docker exec jk-db pg_dump -U supabase_admin -d postgres -Fc --exclude-table-data='net._http_response' > "$S/vor-migration-$ZEIT.dump"
+    # \restrict sperrt psql-Befehle wie \! bis zum Schlüssel; ohne COMMIT am Ende bleibt nichts stehen
+    k=$(openssl rand -hex 24)
+    { printf '\\restrict %s\nBEGIN;\n' "$k"; cat "$T/m.sql"
+      printf "\n;\nnotify pgrst, 'reload schema';\nCOMMIT;\n\\\\unrestrict %s\n\\\\echo fertig-%s\n" "$k" "$k"; } |
+        docker exec -i -u postgres jk-db psql -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 > "$T/aus" || { cat "$T/aus"; fehler "$datei ist fehlgeschlagen und wurde zurückgenommen"; }
+    grep -qx "fertig-$k" "$T/aus" || fehler "$datei endet mitten in einer Anweisung und wurde nicht übernommen"
+    grep -vx "fertig-$k" "$T/aus" || true
+    printf '%s\t%s\t%s\n' "$(date '+%F %T')" "$datei" "$summe" >> "$LISTE"
+    aufraeumen "vor-migration-*.dump"
+    melden migration "$datei"
+    echo "$datei angewendet"
+}
+
+A=${SSH_ORIGINAL_COMMAND:-}
+C='[0-9a-f]{7,40}'
+if [ "$A" = pruefen ]; then
+    echo "Zugang in Ordnung"
+    docker ps --filter name=^jk- --format '{{.Names}}: {{.Status}}' | sort
+    tail -n 5 "$LOG" 2>/dev/null || true
+elif [[ $A =~ ^web\ (admin|www|translate)\ ($C)$ ]]; then web "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+elif [[ $A =~ ^functions\ ($C)$ ]]; then functions "${BASH_REMATCH[1]}"
+elif [[ $A =~ ^migration\ ([0-9]{14}_[a-zA-Z0-9_-]{1,100}\.sql)$ ]]; then migration "${BASH_REMATCH[1]}"
+else hilfe; fi

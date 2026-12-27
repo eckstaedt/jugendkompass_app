@@ -116,7 +116,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   String? _extractYouTubeVideoId(String url) {
     final regExp = RegExp(
-      r'(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})',
+      r'(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts|live)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})',
     );
     final match = regExp.firstMatch(url);
     return match?.group(1);
@@ -179,6 +179,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       if (isRetry) {
         debugPrint('[VideoPlayer] Retry attempt $_retryCount - waiting for decoder resources...');
         await Future.delayed(Duration(milliseconds: 500 * _retryCount));
+        if (!mounted) return;
       }
 
       debugPrint('[VideoPlayer] Initializing: ${widget.videoUrl} (attempt ${_retryCount + 1})');
@@ -282,6 +283,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     if (_videoPlayerController?.value.hasError ?? false) {
       final error = _videoPlayerController!.value.errorDescription ?? 'Unknown error';
       debugPrint('[VideoPlayer] Runtime error: $error');
+      // The error page in fullscreen has no way out: back to the normal page.
+      if (_chewieController?.isFullScreen ?? false) _chewieController!.exitFullScreen();
 
       // Try to recover from codec errors during playback
       if (_isCodecError(error) && _retryCount < _maxRetries && mounted) {
@@ -360,6 +363,10 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     // Remove listener before disposing
     _videoPlayerController?.removeListener(_onVideoPlayerError);
+    _videoPlayerController?.removeListener(_updateWakelock);
+    _youtubeController?.removeListener(_updateWakelock);
+    // YouTube fullscreen locks landscape: allow every direction again.
+    SystemChrome.setPreferredOrientations(const []);
     if (_awake) _setAwake(false);
     _chewieController?.dispose();
     _videoPlayerController?.dispose();

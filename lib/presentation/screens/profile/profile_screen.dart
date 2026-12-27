@@ -14,7 +14,6 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
-import 'package:jugendkompass_app/core/services/device_registration_service.dart';
 import 'package:jugendkompass_app/core/utils/snackbar_utils.dart';
 import 'package:jugendkompass_app/domain/providers/string_translator_provider.dart';
 import 'package:jugendkompass_app/domain/providers/profile_provider.dart';
@@ -138,8 +137,7 @@ class ProfileScreen extends ConsumerWidget {
                     trailing: Switch.adaptive(
                       value: notificationsEnabled,
                       activeTrackColor: DesignTokens.primaryRed,
-                      onChanged: (value) =>
-                          ref.read(notificationsProvider.notifier).update(value),
+                      onChanged: (value) => _setPush(context, ref, value),
                     ),
                   ),
                   if (notificationsEnabled) ...[
@@ -167,11 +165,8 @@ class ProfileScreen extends ConsumerWidget {
                       trailing: Switch.adaptive(
                         value: newContentEnabled,
                         activeTrackColor: DesignTokens.primaryRed,
-                        onChanged: (value) {
-                          ref.read(newContentNotificationsProvider.notifier).update(value);
-                          DeviceRegistrationService.instance
-                              .updatePreferences(contentNotifications: value);
-                        },
+                        onChanged: (value) =>
+                            ref.read(newContentNotificationsProvider.notifier).update(value),
                       ),
                     ),
                   ],
@@ -303,6 +298,21 @@ class ProfileScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _setPush(BuildContext context, WidgetRef ref, bool value) async {
+    final notifier = ref.read(notificationsProvider.notifier);
+    if (await notifier.update(value) || !context.mounted) return;
+    // Denied earlier: the phone does not ask again, only its settings help.
+    final open = await showAppConfirm(
+      context,
+      icon: Icons.notifications_off_rounded,
+      title: context.tr('push_blocked_title'),
+      message: context.tr('push_blocked_text'),
+      confirmLabel: context.tr('push_blocked_open'),
+      cancelLabel: context.tr('cancel'),
+    );
+    if (open) await notifier.openPhoneSettings();
   }
 
   Future<void> _pickVerseHour(BuildContext context, WidgetRef ref, String Function(String) translate) async {

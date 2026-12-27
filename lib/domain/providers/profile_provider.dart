@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -9,6 +10,7 @@ import '../../data/repositories/profile_repository.dart';
 import '../../data/services/user_preferences_service.dart';
 import '../../core/services/device_registration_service.dart';
 import '../../core/services/fcm_service.dart';
+import '../../core/services/phone_settings.dart';
 import 'supabase_provider.dart';
 
 /// Profile repository provider
@@ -54,14 +56,43 @@ class UserNameNotifier extends StateNotifier<String?> {
 /// Notifications enabled provider
 final notificationsProvider =
     StateNotifierProvider<NotificationsNotifier, bool>((ref) {
-  return NotificationsNotifier(ref);
+  return NotificationsNotifier();
 });
 
 class NotificationsNotifier extends StateNotifier<bool> {
-  final Ref _ref;
+  late final AppLifecycleListener _lifecycle;
 
-  NotificationsNotifier(this._ref) : super(false) {
+  /// The user went to the phone settings to allow notifications.
+  bool _waitingForPermission = false;
+
+  NotificationsNotifier() : super(false) {
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
     _loadNotificationSettings();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Back from the phone settings: switch on what the user wanted, and never
+  /// show "on" when the phone blocks notifications.
+  Future<void> _onResume() async {
+    if (_waitingForPermission) {
+      _waitingForPermission = false;
+      if (await _checkPermissionStatus()) {
+        if (mounted) await update(true);
+        return;
+      }
+    }
+    await _loadNotificationSettings();
+  }
+
+  /// Opens this app's page in the phone settings.
+  Future<void> openPhoneSettings() async {
+    _waitingForPermission = true;
+    await PhoneSettings.openNotifications();
   }
 
   Future<void> _loadNotificationSettings() async {
@@ -84,7 +115,8 @@ class NotificationsNotifier extends StateNotifier<bool> {
     }
   }
 
-  Future<void> update(bool enabled) async {
+  /// False when the phone does not allow notifications for this app.
+  Future<bool> update(bool enabled) async {
     debugPrint('[NotificationsNotifier] update called with enabled: $enabled');
 
     if (enabled) {
@@ -105,7 +137,7 @@ class NotificationsNotifier extends StateNotifier<bool> {
         if (!granted) {
           // Permission denied, keep state as false
           state = false;
-          return;
+          return false;
         }
 
         // Before the token is stored: it is only sent while this is on.
@@ -119,15 +151,11 @@ class NotificationsNotifier extends StateNotifier<bool> {
           // Don't return - continue even if FCM init fails
         }
 
-        // Enable sub-toggles when main toggle is enabled
-        await _ref.read(verseNotificationsProvider.notifier).update(true);
-        await _ref.read(newContentNotificationsProvider.notifier).update(true);
-        await _ref.read(biblePlanNotificationsProvider.notifier).update(true);
       } catch (e) {
         // Permission request failed
         debugPrint('[NotificationsNotifier] Permission request failed: $e');
         state = false;
-        return;
+        return true;
       }
     }
 
@@ -157,6 +185,7 @@ class NotificationsNotifier extends StateNotifier<bool> {
       debugPrint('[NotificationsNotifier] Server registration error: $e');
       // Silently handle errors — the toggle state is already saved
     }
+    return true;
   }
 }
 
@@ -178,14 +207,11 @@ class NotificationTimeNotifier
   Future<void> update(int hour, int minute) async {
     state = (hour: hour, minute: minute);
     await UserPreferencesService.instance.setNotificationTime(hour, minute);
-    final prefs = UserPreferencesService.instance;
-    if (prefs.getVerseNotificationsEnabled() && prefs.getNotificationsEnabled()) {
-      // Sync to server so the Edge Function uses the correct hour
-      await DeviceRegistrationService.instance.updatePreferences(
-        notificationHour: hour,
-        notificationMinute: minute,
-      );
-    }
+    // Always: the server must know it when the verse is switched on again.
+    await DeviceRegistrationService.instance.updatePreferences(
+      notificationHour: hour,
+      notificationMinute: minute,
+    );
   }
 }
 
@@ -305,12 +331,7 @@ class TimezoneNotifier extends StateNotifier<String> {
   Future<void> update(String timezoneId) async {
     state = timezoneId;
     await UserPreferencesService.instance.setTimezone(timezoneId);
-    final prefs = UserPreferencesService.instance;
-    if (prefs.getVerseNotificationsEnabled() && prefs.getNotificationsEnabled()) {
-      // Sync timezone to server so the Edge Function filters correctly
-      await DeviceRegistrationService.instance.updatePreferences(
-        timezone: timezoneId,
-      );
-    }
+    // Always: the server must know it when the verse is switched on again.
+    await DeviceRegistrationService.instance.updatePreferences(timezone: timezoneId);
   }
 }

@@ -72,7 +72,7 @@ class VideoRepository {
       return await localizeVideo(video, language);
     } catch (e) {
       developer.log('Error fetching localized video: $e', name: 'VideoRepository', error: e);
-      return null;
+      rethrow; // null means: does not exist
     }
   }
 
@@ -189,7 +189,7 @@ class VideoRepository {
         name: 'VideoRepository',
         error: e,
       );
-      return null;
+      rethrow; // null means: does not exist
     }
   }
 
