@@ -26,7 +26,9 @@ import 'package:jugendkompass_app/presentation/screens/impulse/impulse_detail_sc
 import 'package:jugendkompass_app/presentation/screens/poll/poll_detail_screen.dart';
 import 'package:jugendkompass_app/presentation/screens/reading_plan/bible_reading_plan_screen.dart';
 import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart'
-    show kEditionDetailRouteName, kVideoPlayerRouteName;
+    show kEditionDetailRouteName, kFeedbackChatRouteName, kVideoPlayerRouteName;
+import 'package:jugendkompass_app/domain/providers/feedback_threads_provider.dart';
+import 'package:jugendkompass_app/presentation/screens/profile/feedback_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:jugendkompass_app/presentation/widgets/announcement/announcement_overlay.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -107,6 +109,12 @@ class DeepLinkService {
       return;
     }
 
+    // The team answered a feedback: its chat, with the list below it.
+    if (contentType.toLowerCase() == 'feedback') {
+      _navigateToFeedback(context, ref, data['feedbackId'] as String?);
+      return;
+    }
+
     if (contentId == null) {
       debugPrint('[DeepLink] Missing contentId in data: $data');
       return;
@@ -155,6 +163,17 @@ class DeepLinkService {
   /// day by default.
   void _navigateToBibleReadingPlan(BuildContext context) {
     openBibleReadingPlan(context);
+  }
+
+  void _navigateToFeedback(BuildContext context, WidgetRef ref, String? id) {
+    ref.invalidate(feedbackThreadsProvider); // the reply is newer than the list
+    final navigator = Navigator.of(context);
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const FeedbackScreen()));
+    if (id == null || id.isEmpty) return;
+    navigator.push(MaterialPageRoute<void>(
+      settings: const RouteSettings(name: kFeedbackChatRouteName),
+      builder: (_) => FeedbackChatScreen(threadId: id),
+    ));
   }
 
   /// Navigate to a post detail screen.

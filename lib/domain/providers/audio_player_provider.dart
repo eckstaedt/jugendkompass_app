@@ -6,7 +6,8 @@ import 'package:jugendkompass_app/data/models/read_history_item_model.dart';
 import 'package:jugendkompass_app/data/repositories/audio_repository.dart';
 import 'package:jugendkompass_app/data/services/audio_service.dart';
 import 'package:jugendkompass_app/data/services/media_notification_service.dart';
-import 'package:jugendkompass_app/data/services/read_history_service.dart';
+import 'package:jugendkompass_app/core/services/car_library.dart';
+import 'package:jugendkompass_app/domain/providers/read_history_provider.dart';
 import 'package:jugendkompass_app/data/services/web_media_session_handler.dart';
 import 'package:jugendkompass_app/domain/providers/supabase_provider.dart';
 import 'package:jugendkompass_app/domain/providers/language_provider.dart';
@@ -25,7 +26,7 @@ final audioServiceProvider = Provider<AudioService>((ref) {
     ref.read(currentAudioProvider.notifier).state = newAudio;
     // Mark auto-advanced audio as listened
     if (newAudio != null) {
-      _markAudioAsListened(newAudio);
+      _markAsListened(ref.read(readHistoryProvider.notifier), newAudio);
     }
   };
   // Reset state when playback completes (no next track)
@@ -41,11 +42,16 @@ final audioServiceProvider = Provider<AudioService>((ref) {
   return service;
 });
 
-/// Mark an audio track as listened in read history
-void _markAudioAsListened(AudioModel audio) {
-  ReadHistoryService.instance.markAsRead(
-    audio.id,
-    ReadContentType.audio,
+/// Marks [audio] as listened (call it wherever the user starts one).
+void markAudioAsListened(WidgetRef ref, AudioModel audio) =>
+    _markAsListened(ref.read(readHistoryProvider.notifier), audio);
+
+void _markAsListened(ReadHistoryNotifier history, AudioModel audio) {
+  // Videos played as sound in the car are stored under their URL, like in the app.
+  final isVideo = CarLibrary.videoById(audio.id) != null;
+  history.markAsRead(
+    isVideo ? audio.audioUrl : audio.id,
+    isVideo ? ReadContentType.video : ReadContentType.audio,
     title: audio.title ?? audio.post?.title,
     imageUrl: audio.imageUrl,
   );

@@ -31,7 +31,15 @@ class CarArtProvider : ContentProvider() {
         val ctx = context ?: throw FileNotFoundException("no context")
         val dir = File(ctx.cacheDir, "car_art").apply { mkdirs() }
         val file = File(dir, sha1(source))
-        if (!file.exists() || file.length() == 0L) download(source, dir, file)
+        if (!file.exists() || file.length() == 0L) {
+            try {
+                download(source, dir, file)
+            } catch (e: FileNotFoundException) {
+                // Verkleinerte Fassung nicht verfügbar: Original laden
+                if (!source.contains(RENDER)) throw e
+                download(source.replace(RENDER, OBJECT).substringBefore('?'), dir, file)
+            }
+        }
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
@@ -85,6 +93,8 @@ class CarArtProvider : ContentProvider() {
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<String>?) = 0
 
     companion object {
+        private const val RENDER = "/storage/v1/render/image/public/"
+        private const val OBJECT = "/storage/v1/object/public/"
         private const val MAX_BYTES = 8L * 1024 * 1024
         private val ALLOWED = listOf("jugendkompass.com", "ytimg.com", "img.youtube.com", "supabase.co")
     }

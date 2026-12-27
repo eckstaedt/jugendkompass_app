@@ -4,6 +4,7 @@ import 'package:jugendkompass_app/presentation/widgets/common/skeleton_loading.d
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
 import 'package:jugendkompass_app/core/localization/localization_extension.dart';
 import 'package:flutter/material.dart';
+import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -357,6 +358,7 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
       ref.read(currentQueueIndexProvider.notifier).state = 0;
       ref.read(currentAudioProvider.notifier).state = audios.first;
       currentAudioNotifier.value = audios.first;
+      markAudioAsListened(ref, audios.first);
 
       // Start playback
       final audioService = ref.read(audioServiceProvider);
@@ -370,8 +372,8 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
   Future<void> _playPostAudio(BuildContext context, PostModel post) async {
     if (post.audioId == null) return;
     try {
-      final audioRepository = ref.read(audioRepositoryProvider);
-      final audio = await audioRepository.getAudioById(post.audioId!);
+      final audio = OfflineAudioService.instance.savedById(post.audioId!) ??
+          await ref.read(audioRepositoryProvider).getAudioById(post.audioId!);
       if (audio == null) {
         if (context.mounted) SnackBarUtils.showError(context, AppTranslations.t('audio_not_found'));
         return;
@@ -381,6 +383,7 @@ class _EditionDetailScreenState extends ConsumerState<EditionDetailScreen> {
       ref.read(currentQueueIndexProvider.notifier).state = 0;
       ref.read(currentAudioProvider.notifier).state = audio;
       currentAudioNotifier.value = audio;
+      markAudioAsListened(ref, audio);
 
       // Start playback
       final audioService = ref.read(audioServiceProvider);

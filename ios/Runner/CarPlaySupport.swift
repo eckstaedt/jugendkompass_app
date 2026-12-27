@@ -125,11 +125,24 @@ private final class CarPlayImageLoader {
       return
     }
     session.dataTask(with: url) { [weak self] data, _, _ in
-      guard let data = data, let image = UIImage(data: data) else { return }
+      guard let data = data, let image = UIImage(data: data) else {
+        // Verkleinerte Fassung nicht verfügbar: Original laden
+        if let original = Self.original(of: urlString) {
+          self?.load(original, size: size, completion: completion)
+        }
+        return
+      }
       let scaled = Self.aspectFill(image, to: size)
       self?.cache.setObject(scaled, forKey: key)
       DispatchQueue.main.async { completion(scaled) }
     }.resume()
+  }
+
+  private static func original(of url: String) -> String? {
+    guard url.contains("/storage/v1/render/image/public/") else { return nil }
+    let path = url.replacingOccurrences(of: "/storage/v1/render/image/public/",
+                                        with: "/storage/v1/object/public/")
+    return path.components(separatedBy: "?").first
   }
 
   private static func aspectFill(_ image: UIImage, to size: CGSize) -> UIImage {
@@ -154,6 +167,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
   private var interfaceController: CPInterfaceController?
   private var library = CarPlayLibrary()
   private var isLoading = false
+  private var reloadAgain = false
+  private var loadedAt: Date?
 
   private let audiosTemplate = CPListTemplate(title: "Audios", sections: [])
   private let categoriesTemplate = CPListTemplate(title: "Kategorien", sections: [])
@@ -184,15 +199,31 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     CarPlayBridge.shared.onReload = nil
   }
 
+  /// Wieder im Vordergrund: nach 10 Minuten neue Inhalte holen.
+  func sceneDidBecomeActive(_ scene: UIScene) {
+    guard let loadedAt = loadedAt, Date().timeIntervalSince(loadedAt) > 600 else { return }
+    reload()
+  }
+
   // MARK: Laden
 
   private func reload() {
-    guard !isLoading else { return }
+    guard !isLoading else {
+      // z. B. Sprache während des Ladens gewechselt: danach noch einmal laden
+      reloadAgain = true
+      return
+    }
     isLoading = true
     CarPlayBridge.shared.invoke("library") { [weak self] response in
       DispatchQueue.main.async {
         guard let self = self else { return }
         self.isLoading = false
+        if self.reloadAgain {
+          self.reloadAgain = false
+          self.reload()
+          return
+        }
+        self.loadedAt = Date()
         if let library = CarPlayLibrary(response) {
           self.library = library
           self.render()

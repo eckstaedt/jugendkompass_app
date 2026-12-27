@@ -1,3 +1,4 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jugendkompass_app/core/services/android_auto_service.dart';
@@ -26,6 +27,7 @@ void main() {
   final auto = AndroidAutoService.instance;
 
   setUp(() async {
+    dotenv.testLoad(fileInput: 'SUPABASE_URL=https://api.jugendkompass.com');
     SharedPreferences.setMockInitialValues({});
     await UserPreferencesService.instance.init();
     CarLibrary.init(ProviderContainer());
@@ -37,6 +39,15 @@ void main() {
     ];
     CarLibrary.videos = [AudioModel(id: 'v1', url: 'https://x/v1.mp4', title: 'Jugendtag 2026')];
     auto.debugMarkLoaded();
+  });
+
+  test('eigene Bilder klein laden, nicht das Original', () async {
+    CarLibrary.audios = [
+      _audio('a1', 'Mut', image: 'https://api.jugendkompass.com/storage/v1/object/public/posts/a.jpg'),
+    ];
+    final art = (await auto.getChildren('audios')).single.artUri!;
+    expect(art.queryParameters['u'],
+        'https://api.jugendkompass.com/storage/v1/render/image/public/posts/a.jpg?width=320&quality=75');
   });
 
   test('Startmenü: Audios, Kategorien, Videos als Ordner', () async {

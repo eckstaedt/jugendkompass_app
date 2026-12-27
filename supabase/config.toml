@@ -7,3 +7,6 @@ verify_jwt = false
 
 [functions.reply-feedback]
 verify_jwt = true
+
+[functions.send-feedback-push]
+verify_jwt = true

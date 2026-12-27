@@ -28,12 +28,29 @@ import 'package:jugendkompass_app/presentation/widgets/common/animated_equalizer
 import 'package:jugendkompass_app/presentation/screens/podcast/widgets/continue_listening_card.dart';
 import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
 
-class PodcastScreen extends ConsumerWidget {
+class PodcastScreen extends ConsumerStatefulWidget {
   const PodcastScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PodcastScreen> createState() => _PodcastScreenState();
+}
+
+class _PodcastScreenState extends ConsumerState<PodcastScreen> {
+  // The query survives a tab change, so the field starts with it.
+  late final _search = TextEditingController(text: ref.read(podcastSearchQueryProvider));
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.watch(languageProvider);
+    ref.listen(podcastSearchQueryProvider, (_, next) {
+      if (_search.text != next) _search.text = next;
+    });
     final translate = ref.watch(stringTranslatorProvider);
     final audioListAsync = ref.watch(audioListProvider);
     // Publication date per edition → real chronological order of the audios.
@@ -42,7 +59,10 @@ class PodcastScreen extends ConsumerWidget {
         e.id: e.publishedDate,
     };
     final categoriesAsync = ref.watch(categoriesProvider);
-    final selectedCategory = ref.watch(selectedPodcastCategoryProvider);
+    // Chosen by id: the names change with the app language.
+    final selectedId = ref.watch(selectedPodcastCategoryProvider);
+    final selectedCategory =
+        categoriesAsync.valueOrNull?.where((c) => c.id == selectedId).firstOrNull?.name;
     final searchQuery = ref.watch(podcastSearchQueryProvider);
     final theme = Theme.of(context);
     final brightness = theme.brightness;
@@ -140,6 +160,7 @@ class PodcastScreen extends ConsumerWidget {
                       padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
                       child: AppSearchBar(
                         hint: translate('Podcasts suchen...'),
+                        controller: _search,
                         showClear: searchQuery.isNotEmpty,
                         onChanged: (value) {
                           ref.read(podcastSearchQueryProvider.notifier).state = value;
@@ -210,11 +231,7 @@ class PodcastScreen extends ConsumerWidget {
                               ),
                               // Category chips from database
                               ...categories.map((category) {
-                                final categoryKey = category.name
-                                    .toLowerCase()
-                                    .replaceAll(' ', '_');
-                                final isSelected =
-                                    selectedCategory == categoryKey;
+                                final isSelected = selectedId == category.id;
                                 return Padding(
                                   padding: const EdgeInsets.only(right: 8),
                                   child: FilterChip(
@@ -227,7 +244,7 @@ class PodcastScreen extends ConsumerWidget {
                                                     .notifier,
                                               )
                                               .state =
-                                          categoryKey;
+                                          category.id;
                                     },
                                     backgroundColor: DesignTokens.getCardBackground(brightness),
                                     selectedColor: DesignTokens.primaryRed,

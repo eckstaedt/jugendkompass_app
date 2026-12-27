@@ -20,8 +20,12 @@ const kBiblePlanRouteName = '/bible_plan';
 /// Route name of the feedback chat (text field at the bottom).
 const kFeedbackChatRouteName = '/feedback_chat';
 
+/// Route name of the yearly recap (full-screen story).
+const kRecapRouteName = '/recap';
+
 /// Route names where the navbar and mini bar should be hidden.
 const _kHideNavRoutes = {
+  kRecapRouteName,
   kFeedbackChatRouteName,
   kBiblePlanRouteName,
   kFullPlayerRouteName,
@@ -74,9 +78,14 @@ class FullPlayerRouteObserver extends NavigatorObserver {
     hideNavActive.value = _hideNavDepth > 0;
   }
 
+  /// Counts opened pages, so that a video below can pause. Not for sheets,
+  /// menus and the player's own fullscreen page (no MaterialPageRoute).
+  static final ValueNotifier<int> pagesOpened = ValueNotifier(0);
+
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPush(route, previousRoute);
+    if (route is MaterialPageRoute && previousRoute != null) pagesOpened.value++;
     if (route.settings.name == kFullPlayerRouteName) {
       fullPlayerActive.value = true;
     }

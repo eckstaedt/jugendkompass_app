@@ -37,7 +37,7 @@ class App extends ConsumerStatefulWidget {
   ConsumerState<App> createState() => _AppState();
 }
 
-class _AppState extends ConsumerState<App> {
+class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   final _routeObserver = FullPlayerRouteObserver();
   final _navigatorKey = GlobalKey<NavigatorState>();
   Map<String, dynamic>? _pendingNotificationData;
@@ -52,6 +52,8 @@ class _AppState extends ConsumerState<App> {
   @override
   void initState() {
     super.initState();
+    // Registered before MaterialApp, so it is asked before the Navigator.
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onAppReady());
     // Set up notification tap handler for deep linking
     FCMService().onNotificationTap = _handleNotificationTap;
@@ -124,8 +126,14 @@ class _AppState extends ConsumerState<App> {
     await _navigateToContent(data);
   }
 
+  /// Android back button: windows above the Navigator first.
+  @override
+  Future<bool> didPopRoute() async =>
+      ForceUpdateGate.handleBack() || AnnouncementOverlay.handleBack();
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _linkSubscription?.cancel();
     super.dispose();
   }

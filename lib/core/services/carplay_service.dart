@@ -78,7 +78,7 @@ class CarPlayService {
       'id': a.id,
       'title': CarLibrary.titleOf(a),
       'subtitle': category,
-      'image': a.imageUrl,
+      'image': CarLibrary.imageOf(a),
       'category': category,
     };
   }
@@ -87,6 +87,6 @@ class CarPlayService {
         'id': v.id,
         'title': (v.title ?? '').trim(),
         'subtitle': null,
-        'image': v.imageUrl,
+        'image': CarLibrary.imageOf(v),
       };
 }

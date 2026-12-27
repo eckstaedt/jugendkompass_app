@@ -1,5 +1,8 @@
 import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
@@ -43,6 +46,13 @@ class AnnouncementOverlay extends ConsumerStatefulWidget {
   static void present(String id, {bool update = false}) =>
       _requests.value = (id: id, update: update);
 
+  static bool Function()? _onBack;
+
+  /// Android back button while an announcement is open. It lies above the
+  /// Navigator, so the app asks here first (`_AppState.didPopRoute`).
+  /// False = nothing open, the Navigator handles it.
+  static bool handleBack() => _onBack?.call() ?? false;
+
   @override
   ConsumerState<AnnouncementOverlay> createState() =>
       _AnnouncementOverlayState();
@@ -61,6 +71,7 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     AnnouncementOverlay._requests.addListener(_onRequest);
+    AnnouncementOverlay._onBack = _handleBack;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (AnnouncementOverlay._requests.value != null) {
         _onRequest();
@@ -74,6 +85,7 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     AnnouncementOverlay._requests.removeListener(_onRequest);
+    if (AnnouncementOverlay._onBack == _handleBack) AnnouncementOverlay._onBack = null;
     super.dispose();
   }
 
@@ -81,6 +93,21 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _check();
   }
+
+  bool _handleBack() {
+    final a = _announcement;
+    if (a == null) return false;
+    if (a.dismissible) {
+      unawaited(_dismiss());
+    } else {
+      SystemNavigator.pop(); // cannot be closed: leave the app, as usual
+    }
+    return true;
+  }
+
+  /// On newer Android versions the system only asks the app when told so.
+  void _catchBack(bool open) => SystemNavigator.setFrameworkHandlesBack(
+      open || (widget.navigatorKey?.currentState?.canPop() ?? false));
 
   /// Closed since the app started: not again on every return to the app.
   final _closed = <String>{};
@@ -122,6 +149,7 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
       _announcement = a;
       _outdated = update || a.isOutdatedFor(version);
     });
+    _catchBack(true);
     FeedbackPrompt.announcementVisible.value = true;
   }
 
@@ -130,6 +158,7 @@ class _AnnouncementOverlayState extends ConsumerState<AnnouncementOverlay>
     if (a == null) return;
     _closed.add(a.id);
     setState(() => _announcement = null);
+    _catchBack(false);
     FeedbackPrompt.announcementVisible.value = false;
     if (a.showOnce) await _repository.markDismissed(a.id);
   }

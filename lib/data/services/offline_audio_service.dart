@@ -31,6 +31,9 @@ class OfflineAudioService {
       .reversed
       .toList();
 
+  /// Saved audio with this [id], if any (works without network).
+  AudioModel? savedById(String id) => savedAudios.where((a) => a.id == id).firstOrNull;
+
   /// Saved audios: URL → local file path.
   final ValueNotifier<Map<String, String>> saved = ValueNotifier(const {});
 

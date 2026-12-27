@@ -6,6 +6,8 @@
 #   web admin|www|translate <commit>   tar(.gz) der gebauten Seite auf stdin
 #   functions <commit>            tar(.gz) mit einem Ordner je Function auf stdin, nur geänderte werden ersetzt
 #   migration <datei.sql>         SQL auf stdin, läuft einmal je Dateiname
+#   geheimnis <name>              Wert auf stdin nach functions.env (Variablen der Functions), der Wert wird nie ausgegeben
+#   function-loeschen <name>      eine Function vom Server entfernen
 # Vor jeder Änderung entsteht eine Sicherung; klappt die Prüfung danach nicht, geht es zurück.
 set -euo pipefail
 umask 022
@@ -23,7 +25,7 @@ T=$(mktemp -d "$R/.auslieferung.XXXXXX")
 trap 'rm -rf "$T"' EXIT
 
 fehler() { echo "FEHLER: $*" >&2; exit 1; }
-hilfe() { echo "Aufruf: pruefen | web admin|www|translate <commit> | functions <commit> | migration <JJJJMMTThhmmss_name.sql>" >&2; exit 2; }
+hilfe() { echo "Aufruf: pruefen | web admin|www|translate <commit> | functions <commit> | migration <JJJJMMTThhmmss_name.sql> | geheimnis <NAME> | function-loeschen <name>" >&2; exit 2; }
 melden() { printf '%s\t%s\t%s\n' "$(date '+%F %T')" "$1" "$2" >> "$LOG"; }
 aufraeumen() { ls -1t "$S"/$1 2>/dev/null | tail -n +6 | xargs -r -d '\n' rm -f; }
 
@@ -133,6 +135,67 @@ migration() {
     echo "$datei angewendet"
 }
 
+function_loeschen() {
+    local name=$1
+    case "$name" in main|hello|_shared) fehler "$name gehört zum Server und bleibt" ;; esac
+    [ -d "$FN/$name" ] || { echo "$name gibt es auf dem Server nicht, nichts zu tun"; return 0; }
+    tar -czf "$S/functions-$ZEIT.tar.gz" -C "$FN" .
+    rm -rf -- "${FN:?}/$name"
+    docker restart jk-functions >/dev/null
+    if ! functions_ok; then
+        tar -xzf "$S/functions-$ZEIT.tar.gz" -C "$FN" "./$name"
+        docker restart jk-functions >/dev/null
+        fehler "Functions starten ohne $name nicht – sie ist wieder da"
+    fi
+    aufraeumen "functions-*.tar.gz"
+    melden function-loeschen "$name"
+    echo "$name vom Server entfernt"
+}
+
+functions_neu() { # env_file wird nur beim Anlegen des Containers gelesen, ein Neustart reicht nicht
+    (cd "$R/supabase" && docker compose up -d --no-deps --force-recreate --pull never functions) >/dev/null 2>&1 9>&- && functions_ok
+}
+
+geheimnis() {
+    local name=$1 wert muster zeile datei=$R/functions.env sicherung=$S/functions-env-$ZEIT
+    case "$name" in
+        RESEND_API_KEY) muster='^re_[A-Za-z0-9_]{16,200}$' ;;
+        RESEND_FROM) muster='^([A-Za-z0-9][A-Za-z0-9 ._-]{0,80} <[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+>|[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+)$' ;;
+        # Setzt der Server selbst
+        SUPABASE_*|JWT_*|VERIFY_*|DENO_*|LD_*|PATH|HOME) fehler "$name wird vom Server gesetzt" ;;
+        *) muster="^[^'[:cntrl:]]+\$" ;;
+    esac
+    umask 077
+    head -c 16385 > "$T/wert"
+    wert=$(tr -d '\r\0' < "$T/wert")
+    [ -n "$wert" ] || fehler "$name: Es kam kein Wert auf stdin an"
+    [ "$(stat -c %s "$T/wert")" -le 16384 ] || fehler "$name ist länger als 16 KB"
+    # functions.env hat eine Zeile je Variable: JSON zusammenziehen, sonst Zeilenumbrüche als \n schreiben
+    case "$wert" in
+        '{'*) wert=$(printf '%s' "$wert" | jq -ce . 2>/dev/null) || fehler "$name ist kein gültiges JSON – nichts geändert" ;;
+        *) wert=${wert//$'\n'/\\n} ;;
+    esac
+    [[ $wert =~ $muster ]] || fehler "$name hat nicht das erwartete Format – nichts geändert"
+    [ -f "$datei" ] || fehler "functions.env fehlt"
+    # Alle Zeilen mit dem Namen raus, eine neue ans Ende
+    { grep -vE "^[[:space:]]*(export[[:space:]]+)?$name[[:space:]]*=" "$datei" || true; } > "$T/env"
+    [ -z "$(tail -c1 "$T/env")" ] || echo >> "$T/env"
+    # Einfache Anführungszeichen: Compose übernimmt den Wert wörtlich, auch mit $ und #
+    printf "%s='%s'\n" "$name" "$wert" >> "$T/env"
+    zeile=$(grep -E "^$name=" "$datei" || true)
+    if [ "$zeile" = "$name='$wert'" ] || [ "$zeile" = "$name=$wert" ]; then echo "$name steht schon so auf dem Server, nichts zu tun"; return 0; fi
+    cp -p "$datei" "$sicherung"
+    cat "$T/env" > "$datei"
+    if ! functions_neu; then
+        cat "$sicherung" > "$datei"
+        functions_neu || fehler "Functions starten nicht, auch nicht mit dem alten Stand – bitte auf dem Server nachsehen"
+        fehler "Functions starten mit dem neuen Wert nicht – alter Stand ist zurück"
+    fi
+    aufraeumen "functions-env-*"
+    melden geheimnis "$name"
+    echo "$name hinterlegt, Functions laufen mit dem neuen Wert"
+}
+
 A=${SSH_ORIGINAL_COMMAND:-}
 C='[0-9a-f]{7,40}'
 if [ "$A" = pruefen ]; then
@@ -142,4 +205,6 @@ if [ "$A" = pruefen ]; then
 elif [[ $A =~ ^web\ (admin|www|translate)\ ($C)$ ]]; then web "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
 elif [[ $A =~ ^functions\ ($C)$ ]]; then functions "${BASH_REMATCH[1]}"
 elif [[ $A =~ ^migration\ ([0-9]{14}_[a-zA-Z0-9_-]{1,100}\.sql)$ ]]; then migration "${BASH_REMATCH[1]}"
+elif [[ $A =~ ^geheimnis\ ([A-Z][A-Z0-9_]{2,60})$ ]]; then geheimnis "${BASH_REMATCH[1]}"
+elif [[ $A =~ ^function-loeschen\ ([a-z0-9_][a-z0-9_-]*)$ ]]; then function_loeschen "${BASH_REMATCH[1]}"
 else hilfe; fi

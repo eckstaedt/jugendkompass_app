@@ -4,6 +4,7 @@ import 'package:jugendkompass_app/presentation/widgets/common/skeleton_loading.d
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -632,8 +633,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Future<void> _playAudio(dynamic post) async {
     if (post.audioId == null) return;
     try {
-      final audioRepository = ref.read(audioRepositoryProvider);
-      final audio = await audioRepository.getAudioById(post.audioId!);
+      final audio = OfflineAudioService.instance.savedById(post.audioId!) ??
+          await ref.read(audioRepositoryProvider).getAudioById(post.audioId!);
       if (audio == null) {
         if (mounted) SnackBarUtils.showError(context, AppTranslations.t('audio_not_found'));
         return;
@@ -643,6 +644,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       ref.read(currentQueueIndexProvider.notifier).state = 0;
       ref.read(currentAudioProvider.notifier).state = audio;
       currentAudioNotifier.value = audio;
+      markAudioAsListened(ref, audio);
       await ref.read(audioServiceProvider).setQueue([audio], startIndex: 0);
     } catch (e) {
       if (mounted) SnackBarUtils.showError(context, AppTranslations.t('error_playing'));

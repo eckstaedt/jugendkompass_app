@@ -32,6 +32,11 @@ BEGIN
 END;
 $$;
 
+-- restrict_verse_update_to_usage_count() lets only admins and the server
+-- (service_role) change verse texts. This migration is the server; the setting
+-- ends with its transaction.
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
 UPDATE public.verse_of_the_day
 SET verse = pg_temp.fix_verse(verse, reference)
 WHERE date >= DATE '2026-12-28'

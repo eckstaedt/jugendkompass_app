@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
@@ -39,7 +41,6 @@ class AndroidAutoService implements JustAudioBrowser {
 
   static bool get _supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  bool _loaded = false;
   bool _failed = false;
 
   /// Im `main()` nach `JustAudioBackground.init` aufrufen. Muss ohne Widgets laufen:
@@ -57,19 +58,24 @@ class AndroidAutoService implements JustAudioBrowser {
   /// Für Tests: Inhalte stehen schon in [CarLibrary], nicht laden.
   @visibleForTesting
   void debugMarkLoaded() {
-    _loaded = true;
+    CarLibrary.loadedAt = DateTime.now();
     _failed = false;
   }
 
   Future<void> _ensureLoaded() async {
-    if (_loaded) return;
+    if (CarLibrary.hasContent) {
+      _failed = false;
+      // Etwas ist da: sofort zeigen, Neues im Hintergrund holen.
+      if (CarLibrary.stale) unawaited(_reload());
+      return;
+    }
+    if (CarLibrary.loadedAt != null) return;
     _failed = !await CarLibrary.load();
-    _loaded = !_failed;
   }
 
   Future<void> _reload() async {
-    _loaded = false;
-    await _ensureLoaded();
+    _failed = !await CarLibrary.load();
+    if (CarLibrary.loadedAt == null) return; // weiter offline: nichts Neues
     for (final id in [root, audiosId, videosId, categoriesId]) {
       JustAudioBackground.notifyChildrenChanged(id);
     }
@@ -93,7 +99,7 @@ class AndroidAutoService implements JustAudioBrowser {
     var parent = parentMediaId;
     if (parent.startsWith(_retryPrefix)) {
       parent = parent.substring(_retryPrefix.length);
-      _loaded = false;
+      if (CarLibrary.loadedAt == null) _failed = !await CarLibrary.load();
     }
 
     await _ensureLoaded();
@@ -219,7 +225,7 @@ class AndroidAutoService implements JustAudioBrowser {
         artist: a.artist ?? 'Jugendkompass',
         displaySubtitle: parent == videosId ? null : CarLibrary.categoryOf(a),
         duration: a.durationSeconds != null ? Duration(seconds: a.durationSeconds!) : null,
-        artUri: carArtUri(a.imageUrl),
+        artUri: carArtUri(CarLibrary.imageOf(a)),
         playable: true,
       );
 

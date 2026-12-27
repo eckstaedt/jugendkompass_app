@@ -13,32 +13,54 @@ import 'package:jugendkompass_app/presentation/widgets/common/cors_network_image
 /// The image is shown at its natural size and only scaled down (never up,
 /// never stretched or cropped) when it is wider than the text column.
 /// Supports regular URLs and legacy `data:image/...;base64,` sources.
-TagExtension htmlInlineImageExtension() {
+///
+/// [coverUrl]: the cover shown above the text, not repeated inside it.
+/// [hideBroken]: images that no longer exist leave no gap.
+TagExtension htmlInlineImageExtension({String? coverUrl, bool hideBroken = false}) {
   return TagExtension(
     tagsToExtend: {'img'},
     builder: (extensionContext) {
       final src = extensionContext.attributes['src']?.trim() ?? '';
-      if (src.isEmpty) return const SizedBox.shrink();
+      if (src.isEmpty || (coverUrl != null && _sameImage(src, coverUrl))) {
+        return const SizedBox.shrink();
+      }
       return HtmlInlineImage(
         src: src,
         alt: extensionContext.attributes['alt'],
+        hideBroken: hideBroken,
       );
     },
   );
+}
+
+/// Same picture, also in another size (`photo-1024x683.jpg` = `photo.jpg`).
+bool _sameImage(String a, String b) {
+  if (a.startsWith('data:') || b.startsWith('data:')) return a == b;
+  String name(String url) => url
+      .split('?')
+      .first
+      .split('/')
+      .last
+      .replaceFirst(RegExp(r'(-scaled|-\d+x\d+)?\.\w+$'), '')
+      .toLowerCase();
+  final n = name(a);
+  return n.length > 3 && n == name(b);
 }
 
 class HtmlInlineImage extends StatelessWidget {
   final String src;
   final String? alt;
 
-  const HtmlInlineImage({super.key, required this.src, this.alt});
+  final bool hideBroken;
+
+  const HtmlInlineImage({super.key, required this.src, this.alt, this.hideBroken = false});
 
   static const double _radius = 16;
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final placeholder = Container(
+    final placeholder = hideBroken ? const SizedBox.shrink() : Container(
       height: 200,
       alignment: Alignment.center,
       decoration: BoxDecoration(
@@ -47,7 +69,7 @@ class HtmlInlineImage extends StatelessWidget {
       ),
       child: const AreaSkeleton(),
     );
-    final error = Container(
+    final error = hideBroken ? const SizedBox.shrink() : Container(
       height: 120,
       alignment: Alignment.center,
       decoration: BoxDecoration(

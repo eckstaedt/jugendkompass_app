@@ -17,6 +17,7 @@ import 'package:jugendkompass_app/core/utils/html_utils.dart';
 import 'package:jugendkompass_app/domain/providers/collection_provider.dart';
 import 'package:jugendkompass_app/domain/providers/audio_player_provider.dart';
 import 'package:jugendkompass_app/domain/providers/read_history_provider.dart';
+import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart' show FullPlayerRouteObserver;
 import 'package:jugendkompass_app/presentation/widgets/common/like_button.dart';
 
 class VideoPlayerScreen extends ConsumerStatefulWidget {
@@ -59,6 +60,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       audioService.pause();
     }
     _checkVideoType();
+    FullPlayerRouteObserver.pagesOpened.addListener(_pause);
 
     // Mark video as watched
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -69,6 +71,15 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         imageUrl: widget.imageUrl,
       );
     });
+  }
+
+  /// Another page was opened on top (e.g. by a push): no sound from below.
+  bool _covered = false;
+
+  void _pause() {
+    _covered = true;
+    _videoPlayerController?.pause();
+    _youtubeController?.pause();
   }
 
   bool _awake = false;
@@ -218,7 +229,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
               style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.3)),
         ),
         videoPlayerController: _videoPlayerController!,
-        autoPlay: true,
+        autoPlay: !(_covered && !(ModalRoute.of(context)?.isCurrent ?? true)),
         looping: false,
         aspectRatio: _videoPlayerController!.value.aspectRatio,
         allowFullScreen: true,
@@ -359,6 +370,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   @override
   void dispose() {
+    FullPlayerRouteObserver.pagesOpened.removeListener(_pause);
     // Restore system UI
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     // Remove listener before disposing

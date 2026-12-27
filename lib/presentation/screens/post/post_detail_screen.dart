@@ -1,3 +1,5 @@
+import 'package:jugendkompass_app/presentation/widgets/common/html_inline_image.dart';
+import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
 import 'dart:async';
 import 'package:jugendkompass_app/data/services/offline_article_service.dart';
 import 'package:jugendkompass_app/core/utils/localized_format.dart';
@@ -466,10 +468,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       "em": Style(
                         fontStyle: FontStyle.italic,
                       ),
-                      "img": Style(
-                        display: Display.none,
-                      ),
                     },
+                    extensions: [htmlInlineImageExtension(coverUrl: post.imageUrl, hideBroken: true)],
                   ),
 
             Consumer(
@@ -509,8 +509,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
     try {
       // Fetch the audio
-      final audioRepository = ref.read(audioRepositoryProvider);
-      final audio = await audioRepository.getAudioById(widget.post.audioId!);
+      // Saved in the app: works offline too.
+      final audio = OfflineAudioService.instance.savedById(widget.post.audioId!) ??
+          await ref.read(audioRepositoryProvider).getAudioById(widget.post.audioId!);
 
       if (audio == null) {
         if (context.mounted) {
@@ -533,6 +534,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       ref.read(currentQueueIndexProvider.notifier).state = 0;
       ref.read(currentAudioProvider.notifier).state = enrichedAudio;
       currentAudioNotifier.value = enrichedAudio;
+      markAudioAsListened(ref, enrichedAudio);
 
       // Start playback (setQueue calls playAudio internally)
       final audioService = ref.read(audioServiceProvider);
@@ -550,8 +552,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
     try {
       // Fetch the audio
-      final audioRepository = ref.read(audioRepositoryProvider);
-      final audio = await audioRepository.getAudioById(widget.post.audioId!);
+      // Saved in the app: works offline too.
+      final audio = OfflineAudioService.instance.savedById(widget.post.audioId!) ??
+          await ref.read(audioRepositoryProvider).getAudioById(widget.post.audioId!);
 
       if (audio == null) {
         if (context.mounted) {

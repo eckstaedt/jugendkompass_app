@@ -2,6 +2,7 @@ import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
@@ -13,6 +14,15 @@ import 'package:jugendkompass_app/core/services/force_update_service.dart';
 class ForceUpdateGate extends StatefulWidget {
   final Widget child;
   const ForceUpdateGate({super.key, required this.child});
+
+  static bool _blocking = false;
+
+  /// Android back button on the update screen leaves the app instead of
+  /// closing pages behind it.
+  static bool handleBack() {
+    if (_blocking) SystemNavigator.pop();
+    return _blocking;
+  }
 
   @override
   State<ForceUpdateGate> createState() => _ForceUpdateGateState();
@@ -33,6 +43,7 @@ class _ForceUpdateGateState extends State<ForceUpdateGate> with WidgetsBindingOb
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    ForceUpdateGate._blocking = false;
     super.dispose();
   }
 
@@ -48,6 +59,7 @@ class _ForceUpdateGateState extends State<ForceUpdateGate> with WidgetsBindingOb
     final required = await ForceUpdateService.instance.isUpdateRequired();
     if (!mounted) return;
     setState(() => _required = required);
+    ForceUpdateGate._blocking = required;
     // Android: open Play's update dialog right away (once per app run).
     if (required && !_autoStarted) {
       _autoStarted = true;

@@ -5,6 +5,7 @@ import 'package:jugendkompass_app/presentation/screens/search/search_screen.dart
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:flutter/material.dart';
+import 'package:jugendkompass_app/presentation/screens/recap/recap_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/domain/providers/audio_player_provider.dart';
 import 'package:jugendkompass_app/domain/providers/bible_reading_plan_provider.dart';
@@ -213,6 +214,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: OfflineHomeCard(onRetry: _refresh),
                       ),
                     ),
+                  // Yearly recap: stored on the device, works offline too.
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: DesignTokens.paddingHorizontal),
+                      child: RecapCard(),
+                    ),
+                  ),
                   if (!offline) ...[
                   // Verse of the Day
                   SliverToBoxAdapter(

@@ -270,16 +270,17 @@ class _FeedbackChatScreenState extends ConsumerState<FeedbackChatScreen> {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final secondary = DesignTokens.getTextSecondary(brightness);
-    final thread = ref
-        .watch(feedbackThreadsProvider)
-        .valueOrNull
+    final threads = ref.watch(feedbackThreadsProvider);
+    final thread = threads.valueOrNull
         ?.where((t) => t.id == widget.threadId)
         .firstOrNull;
     if (thread != null) _markSeen(thread);
 
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('feedback_team')), centerTitle: true),
-      body: thread == null
+      body: thread == null && threads.isLoading
+          ? const ContentListSkeleton() // opened from a push: list still loading
+          : thread == null
           ? ErrorView(
               message: context.tr('error_loading'),
               onRetry: () => ref.invalidate(feedbackThreadsProvider),

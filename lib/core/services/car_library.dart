@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:jugendkompass_app/core/services/app_image_cache.dart';
+import 'package:jugendkompass_app/data/services/image_localizer.dart';
+import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
+import 'package:jugendkompass_app/domain/providers/read_history_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/data/models/audio_model.dart';
 import 'package:jugendkompass_app/data/models/read_history_item_model.dart';
 import 'package:jugendkompass_app/data/models/video_model.dart';
-import 'package:jugendkompass_app/data/services/read_history_service.dart';
 import 'package:jugendkompass_app/domain/providers/audio_player_provider.dart';
 import 'package:jugendkompass_app/domain/providers/language_provider.dart';
 import 'package:jugendkompass_app/domain/providers/video_provider.dart';
@@ -40,23 +43,66 @@ class CarLibrary {
 
   static String titleOf(AudioModel a) => (a.title ?? a.post?.title ?? '').trim();
 
-  /// Lädt Audios und Videos in der aktuellen App-Sprache. `false` = Fehler (z. B. offline).
-  /// Gleichzeitige Aufrufe teilen sich einen Ladevorgang.
-  static Future<bool> load() => _loading ??= _load().whenComplete(() => _loading = null);
+  /// Zeitpunkt des letzten erfolgreichen Ladens (null = nur Offline-Stand oder nichts).
+  static DateTime? loadedAt;
 
-  static Future<bool> _load() async {
-    final code = container.read(languageProvider).locale.languageCode;
+  /// Zeitpunkt des letzten Ladeversuchs, auch wenn er fehlschlug.
+  static DateTime? triedAt;
+
+  static const maxAge = Duration(minutes: 10);
+
+  static bool get hasContent => audios.isNotEmpty || videos.isNotEmpty;
+
+  /// Inhalte sollten neu vom Server geholt werden (höchstens ein Versuch alle 30 Sekunden).
+  static bool get stale {
+    final now = DateTime.now();
+    final loaded = loadedAt, tried = triedAt;
+    if (loaded != null && now.difference(loaded) < maxAge) return false;
+    return tried == null || now.difference(tried) > const Duration(seconds: 30);
+  }
+
+  /// Kleines Titelbild in der App-Sprache (statt des großen Originals).
+  static String? imageOf(AudioModel a) {
+    final url = ImageLocalizer.maybe(a.imageUrl);
+    return url == null ? null : AppImageCache.sized(url, 100);
+  }
+
+  static bool _isYouTube(String url) => url.contains('youtube.com') || url.contains('youtu.be');
+
+  /// Lädt Audios und Videos in der aktuellen App-Sprache. Ohne Netz bleiben die zuletzt
+  /// geladenen Inhalte, sonst die in der App gespeicherten Audios. `false` = gar nichts da.
+  /// Gleichzeitige Aufrufe teilen sich einen Ladevorgang.
+  static Future<bool> load() => _loading ??= _loadCurrent().whenComplete(() => _loading = null);
+
+  static String get _language => container.read(languageProvider).locale.languageCode;
+
+  /// Wechselt die Sprache während des Ladens, wird noch einmal geladen.
+  static Future<bool> _loadCurrent() async {
+    for (var i = 0;; i++) {
+      final code = _language;
+      final ok = await _load(code);
+      if (code == _language || i == 2) return ok;
+    }
+  }
+
+  static Future<bool> _load(String code) async {
+    triedAt = DateTime.now();
     try {
-      final audiosFuture = container.read(audioRepositoryProvider).getAudioListLocalized(code);
+      const limit = Duration(seconds: 25);
+      final audiosFuture =
+          container.read(audioRepositoryProvider).getAudioListLocalized(code).timeout(limit);
       final videosFuture =
-          container.read(videoRepositoryProvider).getVideoListLocalized(code, limit: 200);
-      final loadedAudios = (await audiosFuture).where((a) => titleOf(a).isNotEmpty).toList();
-      final List<VideoModel> loadedVideos = await videosFuture;
+          container.read(videoRepositoryProvider).getVideoListLocalized(code, limit: 200).timeout(limit);
+      final results = await Future.wait<Object>([audiosFuture, videosFuture]);
+      final loadedAudios =
+          (results[0] as List<AudioModel>).where((a) => titleOf(a).isNotEmpty).toList();
+      final loadedVideos = results[1] as List<VideoModel>;
 
       audios = loadedAudios;
       videos = [
         for (final v in loadedVideos)
-          if (v.title.trim().isNotEmpty)
+          // YouTube-Seiten sind keine Mediendatei: im Auto käme nur Stille.
+          if (v.title.trim().isNotEmpty && !_isYouTube(v.url))
             AudioModel(
               id: v.id,
               url: v.url,
@@ -66,10 +112,15 @@ class CarLibrary {
               artist: 'Jugendkompass',
             ),
       ];
+      loadedAt = DateTime.now();
       return true;
     } catch (e) {
       debugPrint('[Auto] Laden fehlgeschlagen: $e');
-      return false;
+      loadedAt = null;
+      if (hasContent) return true;
+      await OfflineAudioService.instance.init();
+      audios = OfflineAudioService.instance.savedAudios.where((a) => titleOf(a).isNotEmpty).toList();
+      return audios.isNotEmpty;
     }
   }
 
@@ -88,8 +139,9 @@ class CarLibrary {
       container.read(currentAudioProvider.notifier).state = first;
       currentAudioNotifier.value = first;
 
-      ReadHistoryService.instance.markAsRead(
-        first.id,
+      // Videos merkt sich die App unter ihrer Adresse, nicht unter der ID.
+      container.read(readHistoryProvider.notifier).markAsRead(
+        isVideo ? first.audioUrl : first.id,
         isVideo ? ReadContentType.video : ReadContentType.audio,
         title: first.title ?? first.post?.title,
         imageUrl: first.imageUrl,
