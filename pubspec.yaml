@@ -1,7 +1,7 @@
 name: jugendkompass_app
 description: "Dein täglicher Begleiter"
 publish_to: 'none'
-version: 2.3.25+89
+version: 2.3.26+90
 
 environment:
   sdk: ^3.10.8

@@ -1,54 +1,88 @@
 import 'package:jugendkompass_app/core/utils/share_origin.dart';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
+import 'package:jugendkompass_app/core/utils/snackbar_utils.dart';
 import 'package:jugendkompass_app/data/models/verse_model.dart';
 import 'package:jugendkompass_app/data/repositories/verse_repository.dart';
 import 'package:jugendkompass_app/data/services/supabase_service.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/app_dialog.dart';
 
 /// "Als Hintergrundbild": renders the verse of the day (in the app language)
-/// on its nature photo in the phone's screen format and hands it to the
-/// system:
-///  * Android – opens the system "set as wallpaper" screen directly
-///    (home / lock screen choice), see MainActivity.kt.
-///  * iOS – Apple allows no app to set the wallpaper; the share sheet opens
-///    with the image, where "Use as Wallpaper" is offered.
+/// on its nature photo, always upright in phone format, and shows it in a
+/// window ([WallpaperDialog]) before anything is saved:
+///  * Android – sets it directly on the lock or home screen (no crop screen),
+///    see MainActivity.kt, or saves it.
+///  * iOS – Apple allows no app to set the wallpaper: saved to the photos or
+///    handed to the share sheet ("Use as Wallpaper").
 class VerseWallpaperService {
   VerseWallpaperService._();
 
   static const _channel = MethodChannel('jugendkompass/wallpaper');
 
+  /// Pixel size of the wallpaper: the phone's own format. Never square or
+  /// landscape – tablets, open foldables and turned phones get 9:19.5.
+  static Size wallpaperSize(Size logical, double pixelRatio) {
+    final short = math.min(logical.width, logical.height);
+    final long = math.max(logical.width, logical.height);
+    var ratio = short > 0 ? long / short : 0.0;
+    if (ratio < 1.6 || ratio > 2.6) ratio = 19.5 / 9;
+    final w = (short * pixelRatio.clamp(2.0, 3.0)).round().clamp(1080, 1440);
+    return Size(w.toDouble(), (w * ratio).roundToDouble());
+  }
+
   static Future<void> setAsWallpaper(BuildContext context, VerseModel verse) async {
     final view = View.of(context);
-    final ratio = view.devicePixelRatio;
-    final logical = view.physicalSize / ratio;
-    // Render at the phone's real resolution (capped for memory).
-    final scale = (ratio).clamp(2.0, 3.0);
-    final w = (logical.width * scale).round().clamp(720, 1440);
-    final h = (w * logical.height / logical.width).round();
+    final size = wallpaperSize(view.physicalSize / view.devicePixelRatio, view.devicePixelRatio);
+    final w = size.width.toInt();
+    final h = size.height.toInt();
 
     final photo = await _loadPhoto(verse.backgroundImageUrl, w, h);
-    final png = await _render(verse, w, h, photo);
+    final png = await render(verse, w, h, photo);
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/vers_hintergrund.png');
     await file.writeAsBytes(png, flush: true);
+    if (!context.mounted) return;
+
+    final action = await showDialog<WallpaperAction>(
+      context: context,
+      builder: (_) => WallpaperDialog(png: png, ratio: w / h),
+    );
+    if (action == null) return;
     VerseRepository(SupabaseService.instance.client).incrementUsage(verse.id);
 
-    if (!kIsWeb && Platform.isAndroid) {
-      await _channel.invokeMethod('setWallpaper', {'path': file.path});
-    } else {
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'image/png')],
-        subject: AppTranslations.t('verse_of_day'),
-        sharePositionOrigin: shareOrigin(),
-      );
+    switch (action) {
+      case WallpaperAction.lock:
+      case WallpaperAction.home:
+        await _channel.invokeMethod('setWallpaper', {'path': file.path, 'target': action.name});
+        if (context.mounted) SnackBarUtils.showSuccess(context, AppTranslations.t('wallpaper_set'));
+      case WallpaperAction.save:
+        if (!await Gal.hasAccess() && !await Gal.requestAccess()) {
+          if (context.mounted) {
+            SnackBarUtils.showError(context, AppTranslations.t('gallery_permission_denied'));
+          }
+          return;
+        }
+        await Gal.putImage(file.path);
+        if (context.mounted) {
+          SnackBarUtils.showSuccess(context, AppTranslations.t('image_saved_to_gallery'));
+        }
+      case WallpaperAction.share:
+        await Share.shareXFiles(
+          [XFile(file.path, mimeType: 'image/png')],
+          subject: AppTranslations.t('verse_of_day'),
+          sharePositionOrigin: shareOrigin(),
+        );
     }
   }
 
@@ -70,7 +104,8 @@ class VerseWallpaperService {
     return null;
   }
 
-  static Future<Uint8List> _render(VerseModel verse, int w, int h, ui.Image? photo) async {
+  @visibleForTesting
+  static Future<Uint8List> render(VerseModel verse, int w, int h, ui.Image? photo) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     final rect = Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
@@ -149,4 +184,48 @@ class VerseWallpaperService {
 
   static String _clean(String s) =>
       s.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll('&nbsp;', ' ').trim();
+}
+
+enum WallpaperAction { lock, home, save, share }
+
+/// The whole wallpaper in phone format, with the choice what to do with it.
+class WallpaperDialog extends StatelessWidget {
+  const WallpaperDialog({super.key, required this.png, required this.ratio});
+
+  final Uint8List png;
+  final double ratio;
+
+  @override
+  Widget build(BuildContext context) {
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    void close(WallpaperAction action) => Navigator.pop(context, action);
+    return AppDialog(
+      title: context.tr('set_as_wallpaper'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.42),
+            child: AspectRatio(
+              aspectRatio: ratio,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(DesignTokens.radiusSmall),
+                child: Image.memory(png, fit: BoxFit.contain, gaplessPlayback: true),
+              ),
+            ),
+          ),
+          if (android)
+            TextButton.icon(
+              onPressed: () => close(WallpaperAction.save),
+              icon: const Icon(Icons.save_alt_outlined),
+              label: Text(context.tr('save_to_gallery')),
+            ),
+        ],
+      ),
+      primaryLabel: context.tr(android ? 'wallpaper_lock' : 'save_to_gallery'),
+      onPrimary: () => close(android ? WallpaperAction.lock : WallpaperAction.save),
+      secondaryLabel: context.tr(android ? 'wallpaper_home' : 'share'),
+      onSecondary: () => close(android ? WallpaperAction.home : WallpaperAction.share),
+    );
+  }
 }

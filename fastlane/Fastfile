@@ -247,9 +247,17 @@ platform :ios do
       )
     rescue StandardError => e
       attempts += 1
-      raise if attempts > 5 || !e.message.include?("pre-release build could not be added")
-      UI.important("Build noch nicht zuordenbar, neuer Versuch in 2 Minuten (#{attempts}/5)")
+      raise if attempts > 30 || !e.message.include?("pre-release build could not be added")
+      UI.important("Build #{build} nicht zuordenbar, neuer Versuch in 2 Minuten (#{attempts}/30)")
       sleep 120
+      unless since.empty?
+        # Oft war es der interne Testbuild von develop (gleiche Version, nicht für den Store
+        # zugelassen): inzwischen kann der Build von main da sein.
+        asc_api_key
+        newest = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: version, sort: "-uploadedDate", limit: 10)
+                                             .find { |x| x.processing_state == Spaceship::ConnectAPI::Build::ProcessingState::VALID }
+        build = newest.version if newest
+      end
       retry
     end
   end

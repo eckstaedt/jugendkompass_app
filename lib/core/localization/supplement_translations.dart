@@ -465,6 +465,18 @@ const Map<String, Map<String, String>> supplementTranslations = {
     'ru': 'Стих для экрана блокировки или главного экрана', 'es': 'Versículo para tu pantalla de bloqueo o de inicio',
     'pl': 'Werset na ekran blokady lub główny', 'tr': 'Kilit veya ana ekranın için ayet', 'he': 'פסוק למסך הנעילה או הבית',
   },
+  'wallpaper_lock': {
+    'de': 'Sperrbildschirm', 'en': 'Lock screen', 'ru': 'Экран блокировки', 'es': 'Pantalla de bloqueo',
+    'pl': 'Ekran blokady', 'tr': 'Kilit ekranı', 'he': 'מסך הנעילה',
+  },
+  'wallpaper_home': {
+    'de': 'Startbildschirm', 'en': 'Home screen', 'ru': 'Главный экран', 'es': 'Pantalla de inicio',
+    'pl': 'Ekran główny', 'tr': 'Ana ekran', 'he': 'מסך הבית',
+  },
+  'wallpaper_set': {
+    'de': 'Hintergrundbild ist gesetzt', 'en': 'Wallpaper is set', 'ru': 'Обои установлены',
+    'es': 'Fondo de pantalla establecido', 'pl': 'Tapeta ustawiona', 'tr': 'Duvar kağıdı ayarlandı', 'he': 'הטפט הוגדר',
+  },
   'wallpaper_failed': {
     'de': 'Hintergrundbild konnte nicht erstellt werden', 'en': 'Could not create the wallpaper',
     'ru': 'Не удалось создать обои', 'es': 'No se pudo crear el fondo de pantalla',
