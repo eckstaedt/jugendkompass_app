@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jugendkompass_app/data/models/read_history_item_model.dart';
 import 'package:jugendkompass_app/data/services/read_history_service.dart';
+import 'package:jugendkompass_app/data/services/year_stats_service.dart';
 import 'package:jugendkompass_app/core/services/content_interaction_service.dart';
 
 /// Provider for the ReadHistoryService singleton
@@ -50,6 +51,8 @@ class ReadHistoryNotifier extends StateNotifier<List<ReadHistoryItem>> {
     String? title,
     String? imageUrl,
   }) async {
+    YearStatsService.instance.add(YearStat.contents); // also when opened again
+
     // Track locally
     await _service.markAsRead(id, type, title: title, imageUrl: imageUrl);
 

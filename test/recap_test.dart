@@ -14,6 +14,7 @@ import 'package:jugendkompass_app/data/models/verse_model.dart';
 import 'package:jugendkompass_app/domain/providers/current_day_provider.dart';
 import 'package:jugendkompass_app/domain/providers/recap_provider.dart';
 import 'package:jugendkompass_app/presentation/screens/recap/recap_card.dart';
+import 'package:jugendkompass_app/presentation/screens/recap/recap_design.dart';
 import 'package:jugendkompass_app/presentation/screens/recap/recap_screen.dart';
 import 'package:jugendkompass_app/presentation/screens/recap/recap_share_card.dart';
 
@@ -61,13 +62,26 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+Finder _headline(String key) =>
+    find.byWidgetPredicate((w) => w is RecapHeadline && w.text == AppTranslations.t(key));
+
 void main() {
   setUpAll(() async {
     await initializeDateFormatting();
     final root = Platform.environment['FLUTTER_ROOT'];
     for (final (family, path) in [
       for (final f in Directory('assets/fonts').listSync().whereType<File>())
-        if (f.path.contains('Inter') && f.path.endsWith('.ttf')) ('Inter', f.path),
+        if (f.path.endsWith('.ttf'))
+          (
+            f.path.contains('Inter')
+                ? 'Inter'
+                : f.path.contains('Archivo')
+                    ? 'JKDisplay'
+                    : f.path.contains('Unbounded')
+                        ? 'JKDisplayCyrillic'
+                        : 'JKSerif',
+            f.path
+          ),
       if (root != null) ('MaterialIcons', '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'),
     ]) {
       if (!File(path).existsSync()) continue;
@@ -179,15 +193,15 @@ void main() {
     await _settle(tester);
     await tester.tapAt(const Offset(350, 800));
     await _settle(tester);
-    expect(find.text(AppTranslations.t('recap_total_title')), findsOneWidget);
+    expect(_headline('recap_total_title'), findsOneWidget);
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
     await _settle(tester);
-    expect(find.text(AppTranslations.t('recap_first_title')), findsOneWidget);
+    expect(_headline('recap_first_title'), findsOneWidget);
     await tester.tapAt(const Offset(20, 800));
     await _settle(tester);
-    expect(find.text(AppTranslations.t('recap_total_title')), findsOneWidget);
+    expect(_headline('recap_total_title'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -100,6 +100,10 @@ class BibleTextService {
   List<BibleVerse>? cached(String book, int chapter) =>
       _memory['${current.id}/${BiblePlanCatalog.bookNumber(book)}/$chapter'];
 
+  @visibleForTesting
+  void debugPut(String book, int chapter, List<BibleVerse> verses) =>
+      _memory['${current.id}/${BiblePlanCatalog.bookNumber(book)}/$chapter'] = verses;
+
   /// Verses of [book] [chapter] in the chosen translation.
   Future<List<BibleVerse>> chapter(String book, int chapter) {
     final tr = current;

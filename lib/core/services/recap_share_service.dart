@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:screenshot/screenshot.dart';
@@ -15,9 +14,7 @@ import 'package:jugendkompass_app/presentation/screens/recap/recap_share_card.da
 class RecapShareService {
   RecapShareService._();
 
-  static Future<File> _file(BuildContext context, RecapData data) async {
-    // The logo must be decoded before the picture is taken.
-    await precacheImage(const AssetImage('assets/images/logo.png'), context);
+  static Future<File> _file(RecapData data) async {
     final Uint8List bytes = await ScreenshotController().captureFromWidget(
       RecapShareCard(data: data),
       pixelRatio: 3,
@@ -28,8 +25,8 @@ class RecapShareService {
     return File('${dir.path}/jugendkompass_${RecapData.year}.png').writeAsBytes(bytes);
   }
 
-  static Future<void> share(BuildContext context, RecapData data) async {
-    final file = await _file(context, data);
+  static Future<void> share(RecapData data) async {
+    final file = await _file(data);
     await Share.shareXFiles(
       [XFile(file.path, mimeType: 'image/png')],
       subject: AppTranslations.t('recap_share_title'),
@@ -38,10 +35,9 @@ class RecapShareService {
   }
 
   /// False = no access to the photos.
-  static Future<bool> save(BuildContext context, RecapData data) async {
+  static Future<bool> save(RecapData data) async {
     if (!await Gal.hasAccess() && !await Gal.requestAccess()) return false;
-    if (!context.mounted) return false;
-    final file = await _file(context, data);
+    final file = await _file(data);
     await Gal.putImage(file.path, album: 'Jugendkompass');
     return true;
   }

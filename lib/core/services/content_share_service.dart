@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/data/services/year_stats_service.dart';
 import 'package:jugendkompass_app/core/utils/share_origin.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -77,5 +78,6 @@ class ContentShareService {
         sharePositionOrigin: shareOrigin(),
       ),
     );
+    YearStatsService.instance.add(YearStat.shares);
   }
 }

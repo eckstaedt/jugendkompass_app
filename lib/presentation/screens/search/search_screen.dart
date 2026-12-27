@@ -82,15 +82,19 @@ final _searchStillLoadingProvider = Provider<bool>((ref) {
   ].any((s) => s.isLoading && !s.hasValue);
 });
 
-/// Starts loading the search data in the background (called from the home
-/// screen), so the search opens instantly.
+/// Prepares the search in the background (called from the home screen), so it
+/// opens instantly. Listens, because a provider nobody listens to is only
+/// computed when it is read next, i.e. while the search opens.
 void prefetchSearch(WidgetRef ref) {
-  ref.read(_searchIndexProvider);
+  ref.listenManual(_searchIndexProvider, (_, _) {});
 }
 
 /// Everything the search can find, normalised once per data change (not per
 /// keystroke). Null while nothing has loaded yet.
-final _searchIndexProvider = Provider<List<_Entry>?>((ref) {
+///
+/// Built in small steps: normalising all articles at once took so long that the
+/// app did not react to taps and the search seemed not to open.
+final _searchIndexProvider = FutureProvider<List<_Entry>?>((ref) async {
   final posts = ref.watch(postsListProvider(PostFilter(limit: 2000)));
   final videos = ref.watch(videosListProvider);
   final impulses = ref.watch(dailyImpulsesProvider);
@@ -104,6 +108,15 @@ final _searchIndexProvider = Provider<List<_Entry>?>((ref) {
   // take longest); the rest is added when it arrives.
   if (sources.every((s) => s.isLoading && !s.hasValue)) return null;
 
+  var outdated = false;
+  ref.onDispose(() => outdated = true);
+  final slice = Stopwatch()..start();
+  Future<void> breathe() async {
+    if (slice.elapsedMilliseconds < 6) return;
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    slice.reset();
+  }
+
   final entries = <_Entry>[];
   final categoryNames = {
     for (final c in categories.valueOrNull ?? const []) c.id: c.name,
@@ -113,6 +126,8 @@ final _searchIndexProvider = Provider<List<_Entry>?>((ref) {
   };
 
   for (final post in posts.valueOrNull ?? const []) {
+    await breathe();
+    if (outdated) return null;
     final title = HtmlUtils.stripHtml(post.title);
     entries.add(_Entry(
       type: post.audioId != null ? _Type.audio : _Type.article,
@@ -133,6 +148,8 @@ final _searchIndexProvider = Provider<List<_Entry>?>((ref) {
     ));
   }
   for (final video in videos.valueOrNull ?? const []) {
+    await breathe();
+    if (outdated) return null;
     final title = HtmlUtils.stripHtml(video.displayTitle);
     entries.add(_Entry(
       type: _Type.video,
@@ -144,6 +161,8 @@ final _searchIndexProvider = Provider<List<_Entry>?>((ref) {
     ));
   }
   for (final impulse in impulses.valueOrNull ?? const []) {
+    await breathe();
+    if (outdated) return null;
     final title = HtmlUtils.stripHtml(impulse.displayTitle);
     entries.add(_Entry(
       type: _Type.impulse,
@@ -155,6 +174,8 @@ final _searchIndexProvider = Provider<List<_Entry>?>((ref) {
     ));
   }
   for (final message in messages.valueOrNull ?? const []) {
+    await breathe();
+    if (outdated) return null;
     final title = HtmlUtils.stripHtml(message.displayTitle);
     entries.add(_Entry(
       type: _Type.message,
@@ -166,6 +187,8 @@ final _searchIndexProvider = Provider<List<_Entry>?>((ref) {
     ));
   }
   for (final edition in editions.valueOrNull ?? const []) {
+    await breathe();
+    if (outdated) return null;
     final title = HtmlUtils.stripHtml(edition.displayTitle);
     entries.add(_Entry(
       type: _Type.edition,
@@ -181,6 +204,8 @@ final _searchIndexProvider = Provider<List<_Entry>?>((ref) {
     ));
   }
   for (final verse in verses.valueOrNull ?? const <VerseModel>[]) {
+    await breathe();
+    if (outdated) return null;
     final reference = HtmlUtils.stripHtml(verse.reference);
     entries.add(_Entry(
       type: _Type.verse,
@@ -377,8 +402,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildResults() {
-    final index = ref.watch(_searchIndexProvider);
-    final stillLoading = ref.watch(_searchStillLoadingProvider);
+    final indexState = ref.watch(_searchIndexProvider);
+    final index = indexState.valueOrNull;
+    final stillLoading = indexState.isLoading || ref.watch(_searchStillLoadingProvider);
     if (index == null) return const _SearchSkeleton();
 
     final hits = <_Hit>[];

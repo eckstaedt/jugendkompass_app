@@ -13,6 +13,7 @@ import 'package:jugendkompass_app/core/utils/snackbar_utils.dart';
 import 'package:jugendkompass_app/data/models/recap_data.dart';
 import 'package:jugendkompass_app/domain/providers/recap_provider.dart';
 import 'package:jugendkompass_app/presentation/screens/recap/recap_background.dart';
+import 'package:jugendkompass_app/presentation/screens/recap/recap_design.dart';
 import 'package:jugendkompass_app/presentation/screens/recap/recap_share_card.dart';
 import 'package:jugendkompass_app/presentation/screens/recap/recap_texts.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/cors_network_image.dart';
@@ -106,22 +107,6 @@ class _RecapScreenState extends ConsumerState<RecapScreen> with SingleTickerProv
     _restartClock();
   }
 
-  RecapPalette get _palette => switch (_page) {
-        RecapPage.intro => RecapPalette.wine,
-        RecapPage.total => RecapPalette.paper,
-        RecapPage.first => RecapPalette.dusk,
-        RecapPage.months => RecapPalette.wine,
-        RecapPage.time => switch (_data.time) {
-            RecapTime.morning => RecapPalette.dawn,
-            RecapTime.day => RecapPalette.day,
-            RecapTime.evening => RecapPalette.dusk,
-            RecapTime.night => RecapPalette.night,
-          },
-        RecapPage.type => RecapPalette.paper,
-        RecapPage.verses => RecapPalette.dusk,
-        RecapPage.end => RecapPalette.night,
-      };
-
   Widget _content(RecapPalette p) => switch (_page) {
         RecapPage.intro => _Intro(data: _data, palette: p),
         RecapPage.total => _Total(data: _data, palette: p),
@@ -135,15 +120,15 @@ class _RecapScreenState extends ConsumerState<RecapScreen> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
-    final palette = _palette;
+    const palette = RecapPalette.ink;
     final rtl = Directionality.of(context) == TextDirection.rtl;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: palette.isLight ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.light,
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
         child: Scaffold(
-          backgroundColor: palette.bottom,
+          backgroundColor: palette.background,
           body: Stack(fit: StackFit.expand, children: [
             Positioned.fill(child: RecapBackground(palette: palette, page: _index)),
             Positioned.fill(
@@ -308,13 +293,16 @@ class _CountUp extends StatelessWidget {
   }
 }
 
-TextStyle _big(RecapPalette p, [double size = 38]) =>
-    AppFonts.uiStyle(fontSize: size, fontWeight: FontWeight.w800, height: 1.12, letterSpacing: -0.5, color: p.text);
+TextStyle _big(RecapPalette p, double size) => AppFonts.display(fontSize: size, color: p.text);
+
+/// Second sentence, like on the poster.
+TextStyle _lead(RecapPalette p, [double size = 23]) => AppFonts.serif(fontSize: size, color: p.text);
 
 TextStyle _body(RecapPalette p) =>
     AppFonts.uiStyle(fontSize: 18, height: 1.45, fontWeight: FontWeight.w500, color: p.text.withValues(alpha: 0.85));
 
-TextStyle _small(RecapPalette p) => AppFonts.uiStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.accent);
+TextStyle _small(RecapPalette p) =>
+    AppFonts.uiStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text.withValues(alpha: 0.72));
 
 class _Page extends StatelessWidget {
   const _Page(this.children);
@@ -338,20 +326,17 @@ class _Intro extends StatelessWidget {
   Widget build(BuildContext context) => _Page([
         _Rise(
           scale: true,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(DesignTokens.radiusMedium),
-            child: Image.asset('assets/images/logo.png', width: 68, height: 68, cacheWidth: 204),
-          ),
+          child: RecapMark(size: 96, palette: palette),
         ),
-        const SizedBox(height: 28),
-        _Rise(delay: 200, child: Text(context.tr('recap_title'), style: _big(palette, 60))),
+        const SizedBox(height: 34),
+        _Rise(delay: 200, child: RecapHeadline(context.tr('recap_title'), size: 72, palette: palette)),
         if (data.sinceMonth > 1) ...[
           const SizedBox(height: 12),
           _Rise(
             delay: 400,
             child: Text(
               context.tr('recap_since', {'month': recapMonth(data.sinceMonth, inSentence: true)}),
-              style: _body(palette),
+              style: _lead(palette, 26),
             ),
           ),
         ],
@@ -378,15 +363,14 @@ class _Total extends StatelessWidget {
     final rows = data.counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final still = MediaQuery.disableAnimationsOf(context);
     return _Page([
-      _Rise(child: Text(context.tr('recap_total_title'), style: _big(palette, 30))),
+      _Rise(child: RecapHeadline(context.tr('recap_total_title'), size: 27, palette: palette)),
       const SizedBox(height: 4),
       _Rise(
         delay: 150,
         child: _CountUp(
           data.total,
           delay: 200,
-          style: AppFonts.uiStyle(
-              fontSize: 120, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -5, color: palette.accent),
+          style: AppFonts.display(fontSize: 116, color: palette.accent),
         ),
       ),
       const SizedBox(height: 18),
@@ -419,7 +403,7 @@ class _Total extends StatelessWidget {
                         value: v,
                         minHeight: 8,
                         color: palette.accent,
-                        backgroundColor: palette.text.withValues(alpha: 0.08),
+                        backgroundColor: palette.text.withValues(alpha: 0.12),
                       ),
                     ),
                   ),
@@ -443,7 +427,7 @@ class _First extends StatelessWidget {
     final item = data.first!;
     final image = item.imageUrl ?? '';
     return _Page([
-      _Rise(child: Text(context.tr('recap_first_title'), style: _big(palette))),
+      _Rise(child: RecapHeadline(context.tr('recap_first_title'), size: 32, palette: palette)),
       const SizedBox(height: 26),
       if (image.startsWith('http'))
         _Rise(
@@ -454,21 +438,21 @@ class _First extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(DesignTokens.radiusSmall),
+                color: palette.card,
+                borderRadius: BorderRadius.circular(DesignTokens.radiusMedium),
                 boxShadow: [
                   BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 30, offset: const Offset(0, 14)),
                 ],
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(DesignTokens.radiusMedium - 8),
                 child: AspectRatio(
                   aspectRatio: 1.25,
                   child: CorsNetworkImage(
                     imageUrl: image,
                     fit: BoxFit.cover,
                     errorWidget: ColoredBox(
-                      color: palette.bottom,
+                      color: palette.background,
                       child: Icon(recapTypeIcon(item.type), color: palette.accent, size: 64),
                     ),
                   ),
@@ -490,7 +474,7 @@ class _First extends StatelessWidget {
       _Rise(
         delay: 600,
         child: Text(HtmlUtils.stripHtml(item.title!),
-            maxLines: 4, overflow: TextOverflow.ellipsis, style: _big(palette, 24)),
+            maxLines: 4, overflow: TextOverflow.ellipsis, style: _lead(palette, 27)),
       ),
     ]);
   }
@@ -508,9 +492,9 @@ class _Months extends StatelessWidget {
     final max = data.perMonth[top - 1];
     final still = MediaQuery.disableAnimationsOf(context);
     return _Page([
-      _Rise(child: Text(context.tr('recap_month_title'), style: _small(palette))),
+      _Rise(child: Text(context.tr('recap_month_title'), style: _lead(palette))),
       const SizedBox(height: 4),
-      _Rise(delay: 700, child: Text(recapMonth(top), style: _big(palette, 48))),
+      _Rise(delay: 700, child: RecapBarText(recapMonth(top), size: 48, palette: palette)),
       const SizedBox(height: 26),
       SizedBox(
         height: 210,
@@ -529,7 +513,7 @@ class _Months extends StatelessWidget {
                             style: AppFonts.uiStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: m == top ? palette.accent : palette.text.withValues(alpha: 0.7))),
+                                color: palette.text.withValues(alpha: m == top ? 1 : 0.7))),
                       ),
                     ),
                   const SizedBox(height: 4),
@@ -541,7 +525,7 @@ class _Months extends StatelessWidget {
                       height: math.max(4, 140 * v),
                       decoration: BoxDecoration(
                         color: m == top ? palette.accent : palette.text.withValues(alpha: 0.28),
-                        borderRadius: BorderRadius.circular(7),
+                        borderRadius: BorderRadius.circular(5),
                       ),
                     ),
                   ),
@@ -582,8 +566,9 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: palette.text.withValues(alpha: 0.1),
+          color: palette.card,
           borderRadius: BorderRadius.circular(DesignTokens.radiusMedium),
+          border: Border.all(color: palette.text.withValues(alpha: 0.08)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _CountUp(value, delay: 1100, style: _big(palette, 34)),
@@ -629,16 +614,16 @@ class _Time extends StatelessWidget {
                 width: 104,
                 height: 104,
                 decoration: BoxDecoration(color: palette.accent, shape: BoxShape.circle),
-                child: Icon(icon, size: 56, color: palette.bottom),
+                child: Icon(icon, size: 56, color: palette.text),
               ),
             ]),
           ),
         ),
       ),
       const SizedBox(height: 40),
-      _Rise(delay: 500, child: Text(context.tr('recap_time_title'), style: _small(palette))),
+      _Rise(delay: 500, child: Text(context.tr('recap_time_title'), style: _lead(palette))),
       const SizedBox(height: 4),
-      _Rise(delay: 1300, child: Text(name, style: _big(palette, 42))),
+      _Rise(delay: 1300, child: RecapBarText(name, size: 40, palette: palette)),
       const SizedBox(height: 10),
       _Rise(delay: 1500, child: Text(text, style: _body(palette))),
     ]);
@@ -670,7 +655,7 @@ class _ClockPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 8
         ..strokeCap = StrokeCap.round
-        ..color = palette.accent.withValues(alpha: 0.85),
+        ..color = palette.accent,
     );
     canvas.drawCircle(c + Offset(math.sin(a), -math.cos(a)) * r, 11, Paint()..color = palette.text);
   }
@@ -697,9 +682,9 @@ class _Type extends StatelessWidget {
   }
 
   Widget _question(BuildContext context) => _Page([
-        _Rise(child: Text(context.tr('recap_type_ask'), style: _big(palette))),
+        _Rise(child: RecapHeadline(context.tr('recap_type_ask'), size: 32, palette: palette)),
         const SizedBox(height: 8),
-        _Rise(delay: 150, child: Text(context.tr('recap_type_hint'), style: _body(palette))),
+        _Rise(delay: 150, child: Text(context.tr('recap_type_hint'), style: _lead(palette, 21))),
         const SizedBox(height: 26),
         for (final (i, t) in RecapType.values.indexed)
           _Rise(
@@ -707,8 +692,11 @@ class _Type extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(DesignTokens.radiusMedium),
+                color: palette.card,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(DesignTokens.radiusMedium),
+                  side: BorderSide(color: palette.text.withValues(alpha: 0.1)),
+                ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => onGuess(t),
@@ -738,16 +726,16 @@ class _Type extends StatelessWidget {
           width: 120,
           height: 120,
           decoration: BoxDecoration(color: palette.accent, shape: BoxShape.circle),
-          child: Icon(icon, size: 62, color: Colors.white),
+          child: Icon(icon, size: 62, color: palette.text),
         ),
       ),
       const SizedBox(height: 32),
       _Rise(
         delay: 200,
-        child: Text(context.tr(guess == data.type ? 'recap_type_right' : 'recap_type_wrong'), style: _small(palette)),
+        child: Text(context.tr(guess == data.type ? 'recap_type_right' : 'recap_type_wrong'), style: _lead(palette)),
       ),
       const SizedBox(height: 4),
-      _Rise(delay: 350, child: Text(name, style: _big(palette, 44))),
+      _Rise(delay: 350, child: RecapBarText(name, size: 42, palette: palette)),
       const SizedBox(height: 12),
       _Rise(delay: 550, child: Text(text, style: _body(palette))),
     ]);
@@ -796,7 +784,7 @@ class _VersesState extends State<_Verses> with SingleTickerProviderStateMixin {
     final many = verses.length > 1;
     final palette = widget.palette;
     return _Page([
-      _Rise(child: Text(context.tr('recap_verses_title'), style: _big(palette))),
+      _Rise(child: RecapHeadline(context.tr('recap_verses_title'), size: 32, palette: palette)),
       const SizedBox(height: 30),
       _Rise(
         delay: 250,
@@ -833,10 +821,11 @@ class _VersesState extends State<_Verses> with SingleTickerProviderStateMixin {
             height: 290,
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: Color.lerp(Colors.white, const Color(0xFFE9CFC4), (d / 2).clamp(0, 1)),
+              color: Color.lerp(widget.palette.card, widget.palette.background, (d / 2.6).clamp(0, 1)),
               borderRadius: BorderRadius.circular(DesignTokens.radiusLarge),
+              border: Border.all(color: widget.palette.text.withValues(alpha: 0.1)),
               boxShadow: [
-                BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 22, offset: const Offset(0, 10)),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 22, offset: const Offset(0, 10)),
               ],
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -851,14 +840,19 @@ class _VersesState extends State<_Verses> with SingleTickerProviderStateMixin {
                         fontSize: v.text.length > 160 ? 16 : 20,
                         height: 1.4,
                         fontWeight: FontWeight.w600,
-                        color: DesignTokens.textPrimary),
+                        color: widget.palette.text),
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-              Text(v.reference,
-                  style: AppFonts.uiStyle(
-                      fontSize: 15, fontWeight: FontWeight.w700, color: DesignTokens.primaryRed)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(color: widget.palette.accent, borderRadius: BorderRadius.circular(20)),
+                child: Text(v.reference,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.uiStyle(fontSize: 14, fontWeight: FontWeight.w700, color: widget.palette.text)),
+              ),
             ]),
           ),
         ),
@@ -905,7 +899,7 @@ class _EndState extends State<_End> {
   }
 
   Future<void> _save() async {
-    final ok = await RecapShareService.save(context, widget.data);
+    final ok = await RecapShareService.save(widget.data);
     if (!mounted) return;
     ok
         ? SnackBarUtils.showSuccess(context, context.tr('image_saved_to_gallery'))
@@ -919,7 +913,7 @@ class _EndState extends State<_End> {
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(DesignTokens.radiusButtons));
     final label = AppFonts.uiStyle(fontSize: 16, fontWeight: FontWeight.w700);
     return _Page([
-      _Rise(child: Text(context.tr('recap_end_title'), style: _big(p, 34))),
+      _Rise(child: RecapHeadline(context.tr('recap_end_title'), size: 32, palette: p)),
       const SizedBox(height: 8),
       _Rise(
         delay: 150,
@@ -946,11 +940,11 @@ class _EndState extends State<_End> {
           child: Row(children: [
             Expanded(
               child: FilledButton.icon(
-                onPressed: _busy ? null : () => _run(() => RecapShareService.share(context, widget.data)),
+                onPressed: _busy ? null : () => _run(() => RecapShareService.share(widget.data)),
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: DesignTokens.primaryRed,
-                  disabledBackgroundColor: Colors.white60,
+                  backgroundColor: p.accent,
+                  foregroundColor: p.text,
+                  disabledBackgroundColor: p.accent.withValues(alpha: 0.5),
                   minimumSize: const Size.fromHeight(52),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   shape: shape,
@@ -983,7 +977,7 @@ class _EndState extends State<_End> {
       Center(
         child: TextButton.icon(
           onPressed: widget.onRestart,
-          style: TextButton.styleFrom(foregroundColor: p.accent, textStyle: label),
+          style: TextButton.styleFrom(foregroundColor: p.text, textStyle: label),
           icon: const Icon(Icons.replay_rounded, size: 20),
           label: Text(context.tr('recap_again')),
         ),

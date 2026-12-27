@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/data/services/year_stats_service.dart';
 import 'package:jugendkompass_app/data/services/offline_article_service.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'dart:async';
@@ -146,6 +147,8 @@ Future<void> main() async {
 
   // Ein Container für App, CarPlay und Android Auto (beide laufen auch ohne Fenster/Widgets)
   final container = ProviderContainer();
+  // Counts for the next yearly recaps, only on this device
+  YearStatsService.instance.start();
   CarPlayService.init(container);
   AndroidAutoService.init(container);
 

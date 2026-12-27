@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:jugendkompass_app/data/services/year_stats_service.dart';
 import 'package:jugendkompass_app/data/models/collection_item_model.dart';
 import 'package:jugendkompass_app/data/models/read_history_item_model.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
@@ -88,6 +89,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   void _updateWakelock() {
     final playing = (_videoPlayerController?.value.isPlaying ?? false) ||
         (_youtubeController?.value.isPlaying ?? false);
+    YearStatsService.instance.videoPlaying(playing);
     if (playing == _awake) return;
     _setAwake(playing);
   }
@@ -380,6 +382,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     // YouTube fullscreen locks landscape: allow every direction again.
     SystemChrome.setPreferredOrientations(const []);
     if (_awake) _setAwake(false);
+    YearStatsService.instance.videoPlaying(false);
     _chewieController?.dispose();
     _videoPlayerController?.dispose();
     _youtubeController?.dispose();

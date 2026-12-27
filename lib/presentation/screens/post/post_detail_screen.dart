@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/data/services/year_stats_service.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/html_inline_image.dart';
 import 'package:jugendkompass_app/data/services/offline_audio_service.dart';
 import 'dart:async';
@@ -61,6 +62,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         title: HtmlUtils.stripHtml(widget.post.title),
         imageUrl: widget.post.imageUrl,
       );
+      YearStatsService.instance.topics(
+          widget.post.categoryNames ?? [if (widget.post.categoryName != null) widget.post.categoryName!]);
     });
   }
 

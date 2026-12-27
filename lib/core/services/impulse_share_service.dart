@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/data/services/year_stats_service.dart';
 import 'package:jugendkompass_app/core/utils/share_origin.dart';
 import 'package:jugendkompass_app/data/services/image_localizer.dart';
 import 'dart:io';
@@ -56,6 +57,7 @@ class ImpulseShareService {
         subject: HtmlUtils.stripHtml(impulse.displayTitle),
         sharePositionOrigin: shareOrigin(),
       );
+      YearStatsService.instance.add(YearStat.shares);
     } catch (e) {
       debugPrint('[ImpulseShareService] share failed: $e');
       rethrow;

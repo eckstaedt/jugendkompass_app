@@ -74,18 +74,19 @@ class ProfileScreen extends ConsumerWidget {
             ),
 
             // App-weite Suche
-            InkWell(
-              borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
-              onTap: () => open(const SearchScreen()),
-              child: Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: DesignTokens.getGlassBackground(brightness, 0.22),
-                  borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
-                  border: DesignTokens.cardBorder(brightness),
-                ),
-                child: Row(
+            Material(
+              color: DesignTokens.getGlassBackground(brightness, 0.22),
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(DesignTokens.radiusMiddleContainers),
+                side: DesignTokens.cardBorder(brightness).top,
+              ),
+              child: InkWell(
+                onTap: () => open(const SearchScreen()),
+                child: Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
                   children: [
                     Icon(Icons.search, size: 20, color: textSecondary),
                     const SizedBox(width: 10),
@@ -98,6 +99,7 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
             ),

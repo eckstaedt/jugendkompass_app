@@ -1,7 +1,7 @@
 name: jugendkompass_app
 description: "Dein täglicher Begleiter"
 publish_to: 'none'
-version: 2.3.27+91
+version: 2.3.28+92
 
 environment:
   sdk: ^3.10.8
@@ -113,6 +113,17 @@ flutter:
           weight: 700
         - asset: assets/fonts/Inter-ExtraBold.ttf
           weight: 800
+    # Marketing look (yearly recap): Archivo Expanded, Unbounded for Cyrillic,
+    # an italic serif (Playfair Display, renamed because of its licence).
+    - family: JKDisplay
+      fonts:
+        - asset: assets/fonts/Archivo-ExpandedExtraBold.ttf
+    - family: JKDisplayCyrillic
+      fonts:
+        - asset: assets/fonts/Unbounded-ExtraBold-Cyrillic.ttf
+    - family: JKSerif
+      fonts:
+        - asset: assets/fonts/JKSerif-ExtraBoldItalic.ttf
 
 # Native splash screen configuration.
 # After changing this, regenerate with: dart run flutter_native_splash:create

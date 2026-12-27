@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/data/services/year_stats_service.dart';
 import 'package:jugendkompass_app/core/utils/share_origin.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'dart:io';
@@ -72,6 +73,7 @@ class VerseShareService {
         subject: AppTranslations.t('verse_of_day'),
         sharePositionOrigin: shareOrigin(),
       );
+      YearStatsService.instance.add(YearStat.shares);
       _trackUsage(verse);
     } catch (e) {
       debugPrint('[VerseShareService] Fehler beim Teilen: $e');

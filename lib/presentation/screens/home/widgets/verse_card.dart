@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:jugendkompass_app/data/models/verse_model.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:jugendkompass_app/presentation/widgets/common/cors_network_image.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/design_system_widgets.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
 import 'package:jugendkompass_app/core/services/verse_share_service.dart';
@@ -204,6 +205,10 @@ class _VerseCardState extends State<VerseCard>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final verse = widget.verse;
+    final photo = verse.backgroundImageUrl ?? '';
+    final onPhoto = photo.startsWith('http');
+    final primary = onPhoto ? Colors.white : DesignTokens.getTextPrimary(theme.brightness);
+    final secondary = onPhoto ? Colors.white.withValues(alpha: 0.88) : DesignTokens.getTextSecondary(theme.brightness);
 
     // The verse is already localized from the RPC function get_verse_of_day_localized
     // in verse_repository.dart, so we just display it directly without additional translation
@@ -217,12 +222,12 @@ class _VerseCardState extends State<VerseCard>
           opacity: _opacityAnimation,
           child: RoundedCard(
             radius: DesignTokens.radiusVerseCard,
-            padding: const EdgeInsets.all(DesignTokens.spacingMedium),
-            glass: true,
-            backgroundColor: DesignTokens.glassBackgroundDeep(0.30),
+            padding: onPhoto ? EdgeInsets.zero : const EdgeInsets.all(DesignTokens.spacingMedium),
+            glass: !onPhoto,
+            backgroundColor: onPhoto ? _photoBase : DesignTokens.glassBackgroundDeep(0.30),
             withShadow: true,
             onTap: () => _openArchive(context),
-            child: Column(
+            child: _onPhoto(onPhoto ? photo : null, Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header with label and share icon
@@ -233,6 +238,8 @@ class _VerseCardState extends State<VerseCard>
                 label: context.tr(holidayKey(widget.verse.date) ?? 'verse_of_day_badge'),
                 icon: holidayIcon(holidayKey(widget.verse.date)),
                 tone: BadgeTone.reading,
+                backgroundColor: onPhoto ? DesignTokens.primaryRed : null,
+                textColor: onPhoto ? Colors.white : null,
               ),
               const Spacer(),
               IconButton(
@@ -243,7 +250,7 @@ class _VerseCardState extends State<VerseCard>
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.share_outlined),
+                    : Icon(Icons.share_outlined, color: onPhoto ? Colors.white : null),
                 iconSize: 20,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
@@ -259,16 +266,19 @@ class _VerseCardState extends State<VerseCard>
               textStyle: theme.textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     height: 1.5,
+                    color: primary,
+                    shadows: onPhoto ? _shadows : null,
                   ) ??
-                  const TextStyle(fontWeight: FontWeight.w600, height: 1.5),
+                  TextStyle(fontWeight: FontWeight.w600, height: 1.5, color: primary),
             ),
           ),
           const SizedBox(height: DesignTokens.spacingMedium),
           Text(
             '— ${verse.reference}',
             style: theme.textTheme.titleMedium?.copyWith(
-              color: DesignTokens.getTextSecondary(theme.brightness),
+              color: secondary,
               fontStyle: FontStyle.italic,
+              shadows: onPhoto ? _shadows : null,
             ),
           ),
           const SizedBox(height: 12),
@@ -278,23 +288,56 @@ class _VerseCardState extends State<VerseCard>
               Text(
                 context.tr('view_archive'),
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: DesignTokens.getTextSecondary(theme.brightness),
+                  color: secondary,
                   fontWeight: FontWeight.w600,
+                  shadows: onPhoto ? _shadows : null,
                 ),
               ),
               Icon(
                 Icons.chevron_right,
                 size: 16,
-                color: DesignTokens.getTextSecondary(theme.brightness),
+                color: secondary,
               ),
             ],
           ),
         ],
-            ),
+            )),
           ),
         ),
       ),
     );
+  }
+
+  /// Dark even without the photo (offline, still loading): the text is white.
+  static const _photoBase = Color(0xFF2A2023);
+  static const _shadows = [Shadow(color: Color(0x99000000), blurRadius: 8)];
+
+  /// The photo of the day behind [child], darkened so the text stays readable
+  /// on bright pictures too. Without [photo] just the content.
+  Widget _onPhoto(String? photo, Widget child) {
+    if (photo == null) return child;
+    return Stack(children: [
+      Positioned.fill(
+        child: CorsNetworkImage(
+          imageUrl: photo,
+          fit: BoxFit.cover,
+          placeholder: const SizedBox.expand(),
+          errorWidget: const SizedBox.expand(),
+        ),
+      ),
+      const Positioned.fill(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x7A000000), Color(0x9E000000)],
+            ),
+          ),
+        ),
+      ),
+      Padding(padding: const EdgeInsets.all(DesignTokens.spacingMedium), child: child),
+    ]);
   }
 }
 

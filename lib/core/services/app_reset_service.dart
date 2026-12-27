@@ -1,3 +1,4 @@
+import 'package:jugendkompass_app/data/services/year_stats_service.dart';
 import 'package:jugendkompass_app/data/services/offline_article_service.dart';
 import 'package:jugendkompass_app/domain/providers/feedback_threads_provider.dart';
 import 'package:jugendkompass_app/domain/providers/bottom_nav_provider.dart';
@@ -74,6 +75,7 @@ class AppResetService {
 
   static Future<void> _forgetInMemory(ProviderContainer c) async {
     await _try('read history', ReadHistoryService.instance.init);
+    YearStatsService.instance.forget();
     await _try('last audio', AudioService.instance.loadLastAudio);
     for (final p in <ProviderOrFamily>[
       bottomNavIndexProvider,

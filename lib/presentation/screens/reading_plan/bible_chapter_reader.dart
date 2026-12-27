@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jugendkompass_app/data/services/year_stats_service.dart';
 import 'package:jugendkompass_app/core/config/app_fonts.dart';
 import 'package:jugendkompass_app/core/config/design_tokens.dart';
 import 'package:jugendkompass_app/core/localization/app_translations.dart';
@@ -109,7 +111,14 @@ class _ReaderSheetState extends ConsumerState<_ReaderSheet> {
     return cached != null ? SynchronousFuture(cached) : svc.chapter(widget.book, _chapter);
   }
 
+  @override
+  void initState() {
+    super.initState();
+    YearStatsService.instance.add(YearStat.bibleChapters);
+  }
+
   void _go(int chapter) {
+    YearStatsService.instance.add(YearStat.bibleChapters);
     setState(() {
       _chapter = chapter;
       _verses = _load();
@@ -299,6 +308,22 @@ class _FlowText extends StatefulWidget {
 
 class _FlowTextState extends State<_FlowText> {
   final List<TapGestureRecognizer> _recognizers = [];
+  final _text = GlobalKey();
+
+  /// The verse nearest to the finger. The recognizers in the text only react
+  /// to the letters themselves, not to the number, the space between two lines
+  /// or the end of a line, and get lost when the text is rebuilt while the
+  /// finger is down.
+  void _tapAt(TapUpDetails d) {
+    final box = _text.currentContext?.findRenderObject();
+    if (box is! RenderParagraph) return;
+    final offset = box.getPositionForOffset(box.globalToLocal(d.globalPosition)).offset;
+    var end = 0;
+    for (final v in widget.verses) {
+      end += 1 + v.text.length + 1; // number (one placeholder), text, space
+      if (offset < end || v == widget.verses.last) return widget.onTap!(v);
+    }
+  }
 
   void _clear() {
     for (final r in _recognizers) {
@@ -324,7 +349,8 @@ class _FlowTextState extends State<_FlowText> {
       fontWeight: FontWeight.w700,
       color: DesignTokens.primaryRed.withValues(alpha: 0.85),
     );
-    return Text.rich(
+    final text = Text.rich(
+      key: _text,
       TextSpan(
         style: base,
         children: [
@@ -354,6 +380,8 @@ class _FlowTextState extends State<_FlowText> {
         ],
       ),
     );
+    if (widget.onTap == null) return text;
+    return GestureDetector(behavior: HitTestBehavior.opaque, onTapUp: _tapAt, child: text);
   }
 }
 
