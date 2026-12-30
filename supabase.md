@@ -429,7 +429,20 @@ Alle Buckets sind **öffentlich** (public).
 | `pdf` | PDF-Dateien |
 | `pdfs` | PDF-Dateien (alternativ) |
 | `storys` | Story-Dateien |
+| `stories` | Bilder und Kurzvideos der Stories (ab 2.3.29, höchstens 50 MB) |
 | `misc` | Sonstige Dateien |
+
+---
+
+## Stories (ab App 2.3.29)
+
+| Tabelle / Funktion | Zugriff | Beschreibung |
+|----------|-------------|-------------|
+| `stories` | nur Admins | Kurze Mitteilungen und Umfragen, `starts_at` bis `ends_at` (Standard 24 Stunden), danach Archiv |
+| `story_responses` | nur über die Funktionen | Je Gerät (zufälliger Schlüssel): gesehen, Reaktion, Antwort |
+| `get_stories(p_key)` | App | Aktive Stories, Ergebnisse erst nach der eigenen Antwort |
+| `story_seen`, `story_react`, `story_answer` | App | Gesehen, Reaktion, Antwort (die erste zählt) |
+| `story_stats()` | nur Admins | Zahlen für die Admin-Seite "Stories" |
 
 ---
 

@@ -88,7 +88,7 @@ const corsHeaders = {
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-type JobType = "post" | "message" | "impulse" | "video" | "verse" | "poll" | "edition" | "category" | "announcement";
+type JobType = "post" | "message" | "impulse" | "video" | "verse" | "poll" | "edition" | "category" | "announcement" | "story";
 type SegmentKind = "title" | "body" | "html" | "verse" | "reference" | "question" | "option" | "name";
 
 interface ClaimedJob {
@@ -110,7 +110,7 @@ interface TranslationUnit {
   store: "content" | "entity";
   /** content_id (content store) or row id (entity store) */
   key: string;
-  entityType?: "edition" | "category" | "announcement";
+  entityType?: "edition" | "category" | "announcement" | "story";
   contentLabel: string;
   fields: SourceField[];
   /** Field-name prefixes that are fully owned by this unit (stale ones get deleted). */
@@ -422,6 +422,26 @@ async function loadUnit(supabase: SupabaseClient, job: ClaimedJob): Promise<Tran
           field("outdated_message", row.outdated_message, "body"),
         ]),
         ownedPrefixes: ["button_label", "outdated_"],
+      };
+    }
+    case "story": {
+      const row = await single(supabase.from("stories")
+        .select("id, headline, subline, body, button_label, options").eq("id", id));
+      if (!row) return null;
+      const options = Array.isArray(row.options) ? row.options : [];
+      return {
+        store: "entity",
+        entityType: "story",
+        key: String(row.id),
+        contentLabel: "in-app story of a few words (headline, second line, text, button label, answers of a poll or quiz)",
+        fields: compact([
+          field("headline", row.headline, "title"),
+          field("subline", row.subline, "title"),
+          field("body", row.body, "body"),
+          field("button_label", row.button_label, "name"),
+          ...options.map((o: unknown, i: number) => field(`option:${i}`, o, "option")),
+        ]),
+        ownedPrefixes: ["headline", "subline", "body", "button_label", "option:"],
       };
     }
     default:

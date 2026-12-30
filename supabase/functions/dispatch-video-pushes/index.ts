@@ -223,7 +223,8 @@ const tokens = await allDeviceTokens(supabase, "content");
       try {
         const r = await sendFcm((t as any).fcm_token, title, text || title, {
           contentType: "video",
-          contentId: video.content_id ?? "",
+          // The numeric id: apps before 2.3.29 cannot open a video by its content_id.
+          contentId: String(video.id),
           entity_id: String(video.id),
           language: lang,
           pushId: pushReport.id ?? "",
