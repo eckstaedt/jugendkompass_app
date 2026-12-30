@@ -426,7 +426,7 @@ async function loadUnit(supabase: SupabaseClient, job: ClaimedJob): Promise<Tran
     }
     case "story": {
       const row = await single(supabase.from("stories")
-        .select("id, headline, subline, body, button_label, options").eq("id", id));
+        .select("id, headline, subline, body, button_label, options, push_title, push_body").eq("id", id));
       if (!row) return null;
       const options = Array.isArray(row.options) ? row.options : [];
       return {
@@ -439,9 +439,11 @@ async function loadUnit(supabase: SupabaseClient, job: ClaimedJob): Promise<Tran
           field("subline", row.subline, "title"),
           field("body", row.body, "body"),
           field("button_label", row.button_label, "name"),
+          field("push_title", row.push_title, "title"),
+          field("push_body", row.push_body, "body"),
           ...options.map((o: unknown, i: number) => field(`option:${i}`, o, "option")),
         ]),
-        ownedPrefixes: ["headline", "subline", "body", "button_label", "option:"],
+        ownedPrefixes: ["headline", "subline", "body", "button_label", "push_", "option:"],
       };
     }
     default:

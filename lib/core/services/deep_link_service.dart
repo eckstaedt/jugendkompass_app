@@ -31,6 +31,11 @@ import 'package:jugendkompass_app/domain/providers/feedback_threads_provider.dar
 import 'package:jugendkompass_app/presentation/screens/profile/feedback_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:jugendkompass_app/presentation/widgets/announcement/announcement_overlay.dart';
+import 'package:jugendkompass_app/data/models/story_model.dart';
+import 'package:jugendkompass_app/domain/providers/story_provider.dart';
+import 'package:jugendkompass_app/presentation/navigation/fade_page_route.dart';
+import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart' show kStoryRouteName;
+import 'package:jugendkompass_app/presentation/screens/story/story_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Service for handling deep links from push notifications.
@@ -115,6 +120,13 @@ class DeepLinkService {
       return;
     }
 
+    // Push of a story. It carries no contentId (see send-story-push).
+    final storyId = data['storyId'] as String?;
+    if (storyId != null) {
+      await _navigateToStory(context, ref, storyId);
+      return;
+    }
+
     if (contentId == null) {
       debugPrint('[DeepLink] Missing contentId in data: $data');
       return;
@@ -174,6 +186,28 @@ class DeepLinkService {
       settings: const RouteSettings(name: kFeedbackChatRouteName),
       builder: (_) => FeedbackChatScreen(threadId: id),
     ));
+  }
+
+  /// Opens the story in its circle; from there it goes on as usual.
+  Future<void> _navigateToStory(BuildContext context, WidgetRef ref, String id) async {
+    final loadedBefore = ref.read(storiesProvider.notifier).loadedAt;
+    ref.invalidate(storiesProvider); // the story is newer than the list
+    final state = await ref.read(storiesProvider.future);
+    if (!context.mounted) return;
+
+    final groups = StoryGroup.from(state.stories, state.seen);
+    final group = groups.indexWhere((g) => g.stories.any((s) => s.id == id));
+    if (group < 0) {
+      final offline = ref.read(storiesProvider.notifier).loadedAt == loadedBefore;
+      _showError(offline ? 'story_load_error' : 'story_expired');
+      return;
+    }
+    Navigator.of(context)
+      ..popUntil((route) => route.settings.name != kStoryRouteName) // never two on top of each other
+      ..push(FadePageRoute<void>(
+        settings: const RouteSettings(name: kStoryRouteName),
+        builder: (_) => StoryScreen(groups: groups, initialGroup: group, initialStory: id, seen: state.seen),
+      ));
   }
 
   /// Navigate to a post detail screen.

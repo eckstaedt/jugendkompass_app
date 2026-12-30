@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Typography helpers.
 ///
-/// The app uses exactly two typefaces (plus the marketing look of the recap):
+/// The app uses exactly two typefaces (plus the marketing look of the stories):
 ///   * **Inter** (bundled in `assets/fonts/`) for the whole UI.
 ///   * **Merriweather** (via google_fonts) only for Bible texts.
 class AppFonts {
@@ -10,7 +10,7 @@ class AppFonts {
 
   static const String ui = 'Inter';
 
-  /// Wide capitals of the marketing look (yearly recap). The weight is part of
+  /// Wide capitals of the marketing look (stories). The weight is part of
   /// the font file.
   static TextStyle display({required double fontSize, required Color color}) => TextStyle(
         fontFamily: 'JKDisplay',
@@ -21,7 +21,7 @@ class AppFonts {
         color: color,
       );
 
-  /// Bold italic serif of the marketing look (yearly recap).
+  /// Bold italic serif of the marketing look (stories).
   static TextStyle serif({required double fontSize, required Color color}) => TextStyle(
         fontFamily: 'JKSerif',
         fontFamilyFallback: const [ui],

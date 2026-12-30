@@ -384,9 +384,9 @@ class FCMService {
 
     // Create payload string for tap handling
     final data = message.data;
-    // Announcements and feedback replies carry other keys: JSON payload.
+    // Announcements, feedback replies and stories carry other keys: JSON payload.
     final String? payload;
-    if (data.containsKey('announcementId') || data.containsKey('feedbackId')) {
+    if (data.containsKey('announcementId') || data.containsKey('feedbackId') || data.containsKey('storyId')) {
       payload = jsonEncode(data);
     } else if (data.containsKey('contentType') && data.containsKey('contentId')) {
       payload = '${data['contentType']}|${data['contentId']}|${data['pushId'] ?? ''}';

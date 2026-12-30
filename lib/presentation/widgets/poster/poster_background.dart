@@ -1,21 +1,21 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:jugendkompass_app/presentation/screens/recap/recap_design.dart';
+import 'package:jugendkompass_app/presentation/widgets/poster/poster_design.dart';
 
 /// Red light in two opposite corners and one large compass; both turn on with
 /// every page.
-class RecapBackground extends StatefulWidget {
-  const RecapBackground({super.key, required this.palette, required this.page});
+class PosterBackground extends StatefulWidget {
+  const PosterBackground({super.key, required this.palette, required this.page});
 
-  final RecapPalette palette;
+  final PosterPalette palette;
   final int page;
 
   @override
-  State<RecapBackground> createState() => _RecapBackgroundState();
+  State<PosterBackground> createState() => _PosterBackgroundState();
 }
 
-class _RecapBackgroundState extends State<RecapBackground> with SingleTickerProviderStateMixin {
+class _PosterBackgroundState extends State<PosterBackground> with SingleTickerProviderStateMixin {
   late final _drift = AnimationController(vsync: this, duration: const Duration(seconds: 24));
 
   @override
@@ -50,7 +50,7 @@ class _BackgroundPainter extends CustomPainter {
   _BackgroundPainter(this.drift, this.palette, this.page) : super(repaint: drift);
 
   final Animation<double> drift;
-  final RecapPalette palette;
+  final PosterPalette palette;
   final double page;
 
   @override
@@ -87,7 +87,7 @@ class _BackgroundPainter extends CustomPainter {
     canvas.drawCircle(Offset.zero, radius, line);
     canvas.drawCircle(Offset.zero, radius * 0.66, line);
     canvas.rotate(page * 0.72 - 0.5 + 0.03 * math.sin(a * 5));
-    canvas.drawPath(recapNeedle(radius * 1.3, radius * 0.2), line);
+    canvas.drawPath(posterNeedle(radius * 1.3, radius * 0.2), line);
     canvas.restore();
   }
 

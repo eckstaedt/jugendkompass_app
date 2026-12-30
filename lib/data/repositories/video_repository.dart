@@ -118,10 +118,17 @@ class VideoRepository {
       final candidates = _buildIdentifierCandidates(identifier);
       if (candidates.isEmpty) return null;
 
-      VideoModel? video;
+      // videos.id is a number, content_id a UUID: the database refuses a value
+      // of the other kind with an error (pushes and shared links send the UUID).
       for (final candidate in candidates) {
-        video = await getVideoByIdLocalized(candidate, language);
-        video ??= await _safe(() => getVideoByContentId(candidate));
+        final VideoModel? video;
+        if (int.tryParse(candidate) != null) {
+          video = await getVideoById(candidate);
+        } else if (_uuid.hasMatch(candidate)) {
+          video = await getVideoByContentId(candidate);
+        } else {
+          continue;
+        }
         if (video != null) return await localizeVideo(video, language);
       }
 
@@ -193,13 +200,8 @@ class VideoRepository {
     }
   }
 
-  Future<VideoModel?> _safe(Future<VideoModel?> Function() load) async {
-    try {
-      return await load();
-    } catch (_) {
-      return null;
-    }
-  }
+  static final _uuid =
+      RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$', caseSensitive: false);
 
   Future<VideoModel?> _getVideoByExactUrl(String url) async {
     try {

@@ -1,7 +1,7 @@
 name: jugendkompass_app
 description: "Dein täglicher Begleiter"
 publish_to: 'none'
-version: 2.3.28+92
+version: 2.3.30+94
 
 environment:
   sdk: ^3.10.8
@@ -113,7 +113,7 @@ flutter:
           weight: 700
         - asset: assets/fonts/Inter-ExtraBold.ttf
           weight: 800
-    # Marketing look (yearly recap): Archivo Expanded, Unbounded for Cyrillic,
+    # Marketing look (stories): Archivo Expanded, Unbounded for Cyrillic,
     # an italic serif (Playfair Display, renamed because of its licence).
     - family: JKDisplay
       fonts:

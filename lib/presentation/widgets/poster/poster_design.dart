@@ -9,22 +9,22 @@ import 'package:jugendkompass_app/core/localization/app_translations.dart';
 /// slanted red bar, a bold italic serif for the second sentence.
 
 /// Capitals in the app language (Turkish: i becomes İ).
-String recapUpper(String s) =>
+String posterUpper(String s) =>
     (AppTranslations.currentLanguage == AppLanguage.tr ? s.replaceAll('i', 'İ') : s).toUpperCase();
 
 /// Wide capitals, the last word in red. Smaller when a word would not fit
 /// into one line, so words never break.
-class RecapHeadline extends StatelessWidget {
-  const RecapHeadline(this.text, {super.key, required this.size, required this.palette, this.center = false});
+class PosterHeadline extends StatelessWidget {
+  const PosterHeadline(this.text, {super.key, required this.size, required this.palette, this.center = false});
 
   final String text;
   final double size;
-  final RecapPalette palette;
+  final PosterPalette palette;
   final bool center;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final words = recapUpper(text).trim().split(RegExp(r'\s+'));
+        final words = posterUpper(text).trim().split(RegExp(r'\s+'));
         // A very short last word takes the one before it along.
         final red = words.length < 2 ? 0 : (words.length > 2 && words.last.length < 4 ? 2 : 1);
         final white = words.length - red;
@@ -53,12 +53,12 @@ class RecapHeadline extends StatelessWidget {
 }
 
 /// One line of wide capitals on the slanted red bar.
-class RecapBarText extends StatelessWidget {
-  const RecapBarText(this.text, {super.key, required this.size, required this.palette});
+class PosterBarText extends StatelessWidget {
+  const PosterBarText(this.text, {super.key, required this.size, required this.palette});
 
   final String text;
   final double size;
-  final RecapPalette palette;
+  final PosterPalette palette;
 
   @override
   Widget build(BuildContext context) => FittedBox(
@@ -68,7 +68,7 @@ class RecapBarText extends StatelessWidget {
           painter: _BarPainter(palette.accent),
           child: Padding(
             padding: EdgeInsetsDirectional.only(end: size * 0.35, bottom: size * 0.12),
-            child: Text(recapUpper(text), maxLines: 1, style: AppFonts.display(fontSize: size, color: palette.text)),
+            child: Text(posterUpper(text), maxLines: 1, style: AppFonts.display(fontSize: size, color: palette.text)),
           ),
         ),
       );
@@ -80,14 +80,14 @@ class _BarPainter extends CustomPainter {
   final Color color;
 
   @override
-  void paint(Canvas canvas, Size size) => drawRecapBar(
+  void paint(Canvas canvas, Size size) => drawPosterBar(
       canvas, Rect.fromLTRB(size.width * 0.12, size.height * 0.6, size.width, size.height * 0.96), color);
 
   @override
   bool shouldRepaint(_BarPainter old) => old.color != color;
 }
 
-void drawRecapBar(Canvas canvas, Rect r, Color color) => canvas.drawPath(
+void drawPosterBar(Canvas canvas, Rect r, Color color) => canvas.drawPath(
     Path()
       ..moveTo(r.left, r.top)
       ..lineTo(r.right - r.height * 0.35, r.top)
@@ -97,11 +97,11 @@ void drawRecapBar(Canvas canvas, Rect r, Color color) => canvas.drawPath(
     Paint()..color = color);
 
 /// Compass in thin white lines standing on the red bar.
-class RecapMark extends StatelessWidget {
-  const RecapMark({super.key, required this.size, required this.palette});
+class PosterMark extends StatelessWidget {
+  const PosterMark({super.key, required this.size, required this.palette});
 
   final double size;
-  final RecapPalette palette;
+  final PosterPalette palette;
 
   @override
   Widget build(BuildContext context) =>
@@ -111,12 +111,12 @@ class RecapMark extends StatelessWidget {
 class _MarkPainter extends CustomPainter {
   _MarkPainter(this.palette);
 
-  final RecapPalette palette;
+  final PosterPalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
     final h = size.height;
-    drawRecapBar(canvas, Rect.fromLTRB(size.width * 0.03, h * 0.82, size.width * 0.9, h), palette.accent);
+    drawPosterBar(canvas, Rect.fromLTRB(size.width * 0.03, h * 0.82, size.width * 0.9, h), palette.accent);
     final c = Offset(size.width / 2, h * 0.46);
     final line = Paint()
       ..style = PaintingStyle.stroke
@@ -127,7 +127,7 @@ class _MarkPainter extends CustomPainter {
     canvas.save();
     canvas.translate(c.dx, c.dy);
     canvas.rotate(0.98);
-    canvas.drawPath(recapNeedle(h * 0.62, h * 0.1), line);
+    canvas.drawPath(posterNeedle(h * 0.62, h * 0.1), line);
     canvas.restore();
   }
 
@@ -136,21 +136,58 @@ class _MarkPainter extends CustomPainter {
 }
 
 /// Needle pointing up and down, around the origin.
-Path recapNeedle(double length, double width) => Path()
+Path posterNeedle(double length, double width) => Path()
   ..moveTo(0, -length)
   ..lineTo(width, 0)
   ..lineTo(0, length)
   ..lineTo(-width, 0)
   ..close();
 
-class RecapPalette {
-  const RecapPalette._();
+class PosterPalette {
+  const PosterPalette._({
+    required this.background,
+    required this.card,
+    required this.glow,
+    required this.text,
+    required this.accent,
+    required this.onAccent,
+  });
 
-  static const ink = RecapPalette._();
+  /// The poster: almost black, white and red.
+  static const ink = PosterPalette._(
+    background: Color(0xFF15161B),
+    card: Color(0xFF22242B),
+    glow: Color(0xFF8E1129),
+    text: Color(0xFFF6F1F2),
+    accent: Color(0xFFC8102C),
+    onAccent: Color(0xFFF6F1F2),
+  );
 
-  Color get background => const Color(0xFF15161B);
-  Color get card => const Color(0xFF22242B);
-  Color get glow => const Color(0xFF8E1129);
-  Color get text => const Color(0xFFF6F1F2);
-  Color get accent => const Color(0xFFC8102C);
+  /// Red background, the accent is the poster's black.
+  static const red = PosterPalette._(
+    background: Color(0xFFB00E27),
+    card: Color(0xFF8E1129),
+    glow: Color(0xFF5C0A1A),
+    text: Color(0xFFFFFFFF),
+    accent: Color(0xFF15161B),
+    onAccent: Color(0xFFFFFFFF),
+  );
+
+  static const light = PosterPalette._(
+    background: Color(0xFFF6F1F2),
+    card: Color(0xFFFFFFFF),
+    glow: Color(0xFFE59AA7),
+    text: Color(0xFF15161B),
+    accent: Color(0xFFC8102C),
+    onAccent: Color(0xFFFFFFFF),
+  );
+
+  final Color background;
+  final Color card;
+  final Color glow;
+  final Color text;
+  final Color accent;
+
+  /// Text on [accent].
+  final Color onAccent;
 }

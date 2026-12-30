@@ -27,7 +27,6 @@ import 'package:jugendkompass_app/domain/providers/feedback_threads_provider.dar
 import 'package:jugendkompass_app/domain/providers/video_provider.dart';
 import 'package:jugendkompass_app/presentation/navigation/mini_player_overlay.dart';
 import 'package:jugendkompass_app/presentation/screens/profile/feedback_screen.dart';
-import 'package:jugendkompass_app/presentation/screens/recap/recap_texts.dart';
 import 'package:jugendkompass_app/presentation/widgets/announcement/announcement_overlay.dart';
 import 'package:jugendkompass_app/presentation/widgets/common/html_inline_image.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -98,16 +97,6 @@ void main() {
     dotenv.testLoad(fileInput: 'SUPABASE_URL=https://api.jugendkompass.com\nSUPABASE_ANON_KEY=x');
     SharedPreferences.setMockInitialValues({});
     await UserPreferencesService.instance.init();
-  });
-
-  test('month after "since" in Russian and Polish', () {
-    AppTranslations.setLanguage(AppLanguage.ru);
-    expect(recapMonth(5, inSentence: true), 'мая');
-    expect(recapMonth(5), 'Май');
-    AppTranslations.setLanguage(AppLanguage.pl);
-    expect(recapMonth(5, inSentence: true), 'maja');
-    AppTranslations.setLanguage(AppLanguage.de);
-    expect(recapMonth(5, inSentence: true), 'Mai');
   });
 
   testWidgets('back button closes the popup, not the page behind it', (tester) async {

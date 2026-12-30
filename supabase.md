@@ -443,6 +443,7 @@ Alle Buckets sind **öffentlich** (public).
 | `get_stories(p_key)` | App | Aktive Stories, Ergebnisse erst nach der eigenen Antwort |
 | `story_seen`, `story_react`, `story_answer` | App | Gesehen, Reaktion, Antwort (die erste zählt) |
 | `story_stats()` | nur Admins | Zahlen für die Admin-Seite "Stories" |
+| `due_story_pushes()`, `send_due_story_pushes()` | nur Server | Cron-Job `story-pushes` (jede Minute): verschickt gewünschte Pushes (`push_requested`) über `send-story-push`, sobald die Story online und übersetzt ist |
 
 ---
 
@@ -452,6 +453,7 @@ Alle Buckets sind **öffentlich** (public).
 |----------|-------------------|-------------|
 | `delete-user` | Ja | Löscht einen User (nur Admins) |
 | `send-push-notification` | Nein | Sendet Push-Benachrichtigungen via FCM |
+| `send-story-push` | Nein (prüft selbst: Admin oder Cron-Secret) | Push zu einer Story, einmal je Story, nur an Geräte ab App 2.3.29 |
 | `process-translation-jobs` | Nein (eigenes Secret `x-translation-secret`) | Übersetzungs-Worker (Claude), verarbeitet `translation_jobs` |
 
 ---

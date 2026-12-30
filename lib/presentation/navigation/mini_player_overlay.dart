@@ -20,12 +20,12 @@ const kBiblePlanRouteName = '/bible_plan';
 /// Route name of the feedback chat (text field at the bottom).
 const kFeedbackChatRouteName = '/feedback_chat';
 
-/// Route name of the yearly recap (full-screen story).
-const kRecapRouteName = '/recap';
+/// Route name of the stories (full screen).
+const kStoryRouteName = '/story';
 
 /// Route names where the navbar and mini bar should be hidden.
 const _kHideNavRoutes = {
-  kRecapRouteName,
+  kStoryRouteName,
   kFeedbackChatRouteName,
   kBiblePlanRouteName,
   kFullPlayerRouteName,

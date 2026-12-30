@@ -21,6 +21,7 @@ import 'package:jugendkompass_app/domain/providers/feedback_card_provider.dart';
 import 'package:jugendkompass_app/domain/providers/podcast_provider.dart';
 import 'package:jugendkompass_app/domain/providers/profile_provider.dart';
 import 'package:jugendkompass_app/domain/providers/read_history_provider.dart';
+import 'package:jugendkompass_app/domain/providers/story_provider.dart';
 import 'package:jugendkompass_app/domain/providers/theme_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -96,6 +97,7 @@ class AppResetService {
       favoriteVersesProvider,
       collectionProvider,
       readHistoryProvider,
+      storiesProvider,
       feedbackCardProvider,
       feedbackThreadsProvider,
       feedbackReplyWaitingProvider,
